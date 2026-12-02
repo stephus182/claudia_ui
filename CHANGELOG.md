@@ -40,6 +40,17 @@ documents under `docs/`.
   describe the PyPI pin plus forward-compat design. The editable install remains documented as
   the *override* for working on both repositories at once.
 
+### Removed
+
+- **The chart's `30m` bar.** It was never a size IBKR offers: IBKR's table, and the core's,
+  spells 30-minute bars `30min`, and `m` is a month. Under core 2.1.0 the request went out and
+  IBKR answered with a size of its own (daily bars at `1y` and `2y`, measured 2026-08-03); core
+  2.2.0 refuses it before the request, so the item could only show that refusal. The Bar menu
+  offers `1d` and `1h`, and a new test asks the core's own check (`client._bar_problem`) about
+  every size it offers. `_infer_bar_label`'s docstring and `docs/panel/panel-reference.md` now
+  say what the 2026-08-03 `30m` measurement was. 30-minute charts (`30min`, paged in 7-day
+  chunks) exist on the core; offering them waits for a measured paged load.
+
 ### Fixed
 
 - **ClaudIA's own tool calls are recorded as the host's, not the model's** (core 2.2.0).

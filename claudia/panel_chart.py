@@ -73,7 +73,7 @@ _OUTSIDE_RTH = False
 # hv.Bars' own 0.8 default instead (verified by reading both call sites, 2026-08-03).
 # hvplot multiplies this fraction by np.min(np.diff(x)) -- the data's own minimum bar
 # gap -- so 0.7 always leaves a visible gap between candles regardless of the selected
-# bar size (1d/1h/30m). hvplot derives this from the data directly; no caller in this
+# bar size (1d/1h). hvplot derives this from the data directly; no caller in this
 # module computes a width itself.
 _BODY_WIDTH_FRACTION = 0.7
 
@@ -178,10 +178,16 @@ def _infer_bar_label(index: pd.DatetimeIndex) -> str:
     """The bar size the data actually has, from its own median spacing.
 
     IBKR does not always return the bar size that was asked for. Measured live
-    2026-08-03 across all fifteen period x bar combinations the UI offers: a `1y`
-    or `2y` request at `30m` comes back as **daily** bars -- byte-identical index
+    2026-08-03 across the fifteen period x bar combinations the UI then offered: a
+    `1y` or `2y` request at `30m` came back as **daily** bars -- byte-identical index
     and closes to the same period at `1d`, on both AAPL and TSLA -- while both the
-    fetch summary and the chart title still say `30M`. Nothing disclosed it.
+    fetch summary and the chart title still said `30M`. Nothing disclosed it.
+
+    Read again 2026-12-02: `30m` is not a size IBKR offers -- its table spells
+    30-minute bars `30min`, and `m` is a month (`1m`) -- so what was measured at
+    `30m` is IBKR's own answer to a size it did not know, never 30-minute bars made
+    coarser. Core 2.2.0 refuses `30m` before any request (`client._bar_problem`),
+    and the menu no longer offers it. The label stays for a measured spacing.
 
     MEDIAN, not min: every `1h` request measured a 30-minute *minimum* gap (the
     half-hour bar at the RTH open) against a 60-minute median. A min-based rule
@@ -197,9 +203,9 @@ def _infer_bar_label(index: pd.DatetimeIndex) -> str:
     exact = {30.0: "30m", 60.0: "1h", 1440.0: "1d"}
     if minutes in exact:
         return exact[minutes]
-    # Not one of the three sizes the UI offers -- report what it measured, marked
-    # approximate so it cannot be mistaken for a selectable bar (live 3m/30m
-    # measured a 120-minute median, 6m/30m a 240-minute one).
+    # Not one of the sizes named above -- report what it measured, marked approximate
+    # so it cannot be mistaken for a selectable bar (live 2026-08-03, IBKR's answers to
+    # 3m/30m and 6m/30m had a 120- and a 240-minute median).
     if minutes >= 60 and minutes % 60 == 0:
         return f"~{int(minutes // 60)}h"
     return f"~{minutes:.0f}m"
@@ -363,7 +369,9 @@ def build_chart_pane(session_id: str | None = None) -> pn.Column:
     # would break the suite's 1-warning gate — label is its supported replacement.
     symbol = pn.widgets.TextInput(label="Symbol", value="AAPL")
     period = pn.widgets.Select(label="Period", options=["1m", "3m", "6m", "1y", "2y"], value="6m")
-    bar = pn.widgets.Select(label="Bar", options=["1d", "1h", "30m"], value="1d")
+    # Sizes the core accepts (tests/test_panel_chart.py asks its own check). No `30m`: the core
+    # spells 30-minute bars `30min`, `m` being a month — removed 2026-12-02, see _infer_bar_label.
+    bar = pn.widgets.Select(label="Bar", options=["1d", "1h"], value="1d")
     load_btn = pn.widgets.Button(label="Load chart", color="primary")
     status = safe_markdown("STK only. Enter a symbol and click **Load chart**.")
     # pn.pane.HoloViews, not pn.pane.Bokeh: the pane's `object` is the declarative

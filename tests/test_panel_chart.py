@@ -695,6 +695,20 @@ def _idx(*, minutes: float, n: int = 10, first_gap: float | None = None):
     return pd.DatetimeIndex(stamps)
 
 
+def test_every_bar_the_menu_offers_is_a_size_the_core_accepts():
+    """Asked of the core's own check, which runs before any request (`_bar_problem`, core 2.2.0).
+
+    The menu offered `30m` until 2026-12-02. The core spells 30-minute bars `30min` — `m` is a
+    month in its step table — so `30m` never asked IBKR for 30-minute bars: under core 2.1.0 it
+    went out and IBKR answered with a size of its own (see `_infer_bar_label`); under 2.2.0 it
+    is refused before the request. A size added to the menu is held to the same check.
+    """
+    from ibkr_core_mcp.client import _bar_problem
+
+    offered = _selects(build_chart_pane())[1].options  # [Period, Bar]
+    assert {bar: _bar_problem(bar) for bar in offered} == dict.fromkeys(offered)
+
+
 def test_infer_bar_label_recognises_the_standard_bars():
     """Each standard bar size is inferred from the actual spacing between rows."""
     from claudia.panel_chart import _infer_bar_label
@@ -734,9 +748,13 @@ def test_infer_bar_label_marks_nonstandard_spacing_approximate():
 
 @pytest.mark.asyncio
 async def test_on_load_discloses_when_ibkr_returns_a_coarser_bar():
-    """1y/30m returns DAILY bars -- verified live 2026-08-03 as byte-identical to 1y/1d.
+    """Daily bars returned for an hourly request are said, in the status and in the title.
 
-    The pane used to title that "AAPL 30m (1y)" over daily candles and say nothing.
+    Measured live 2026-08-03: `1y` at `30m` came back as daily bars, byte-identical to `1y` at
+    `1d`, and the pane titled them "AAPL 30m (1y)" and said nothing. `30m` was never a size IBKR
+    offers and left the menu on 2026-12-02, so the disclosure is held with a size the menu does
+    offer: panel 1.9.5's Select keeps a value outside its options in an unrendered test, so a
+    removed size here would test a state the menu cannot produce.
     """
     from unittest.mock import patch
 
@@ -746,15 +764,15 @@ async def test_on_load_discloses_when_ibkr_returns_a_coarser_bar():
     )
     tk = _mock_toolkit(cached=True, df=daily)
     pane = build_chart_pane()
-    _selects(pane)[1].value = "30m"  # [Period, Bar]
+    _selects(pane)[1].value = "1h"  # [Period, Bar]
     cb = _get_click_callback(_button(pane))
     with patch("claudia.panel_app._get_toolkit", return_value=tk):
         await cb(None)
 
     status = _status(pane).object
-    assert "IBKR returned 1d bars, not the 30m requested" in status
+    assert "IBKR returned 1d bars, not the 1h requested" in status
     title = hv_title(_chart(pane).object)
-    assert "1d" in title and "requested 30m" in title
+    assert "1d" in title and "requested 1h" in title
 
 
 @pytest.mark.asyncio

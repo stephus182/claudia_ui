@@ -476,9 +476,10 @@ libraries guarantee, quoted and executed, are in
 The deleted `_body_width_ms` used **median** spacing; hvplot uses **min**. Review treated the
 difference as a corner case. The 2026-08-03 live run found it occurring for real **[P]**.
 
-IBKR downsamples a long intraday request. Asking for `6m` at `30m` returned 267 bars whose
-gaps were nothing like 30 minutes — measured histogram: 150min ×102, 1290min ×80, 90min ×21,
-240min ×21. So `min = 90min` while `median = 240min`:
+IBKR answers a bar size it does not know with one of its own. Asking for `6m` at `30m` — not a
+size IBKR offers, see the note under the matrix — returned 267 bars whose gaps were nothing
+like 30 minutes — measured histogram: 150min ×102, 1290min ×80, 90min ×21, 240min ×21. So
+`min = 90min` while `median = 240min`:
 
 ```
 deleted _body_width_ms:  0.7 × median(240min)  = 168min body
@@ -486,7 +487,8 @@ actual minimum gap between bars                =  90min
                                     168 > 90  →  overlapping candles
 ```
 
-The old helper would have smeared a chart you can load today. hvplot's min-based width gives
+The old helper would have smeared a chart the pane could load then, and every `1h` chart in the
+matrix below makes the same case today. hvplot's min-based width gives
 a 0.700 ratio with no overlap at every timeframe tested (1d, 6m/30m, 1m/30m). Two corollaries
 worth keeping: **min is strictly safer than median** here, because `min ≤ every gap` makes
 overlap arithmetically unreachable; and the risk it *does* carry is the opposite one — a
@@ -495,7 +497,7 @@ single anomalously *small* gap shrinks every body (a duplicate timestamp gives w
 
 ### The full matrix — measured, and it changes two conclusions
 
-All fifteen `period × bar` combinations the UI offers, swept against a live gateway
+All fifteen `period × bar` combinations the UI offered then, swept against a live gateway
 2026-08-03 **[P]**:
 
 | period | bar | bars | min gap | median gap | median rule |
@@ -520,6 +522,13 @@ hvplot's min-based width measured **exactly 0.7000 on all fifteen**, zero overla
 byte-identical index and close values to the same period at `1d`, on AAPL and TSLA. Neither
 IBKR nor `ibkr_core_mcp` discloses it: the fetch summary reads *"Fetched TSLA **30M** (1y)
 from IBKR: 250 bars"*. Until 2026-08-03 the chart repeated the claim in its title.
+
+**Read again 2026-12-02:** `30m` is not a size IBKR offers — its table spells 30-minute bars
+`30min`, and `m` is a month (`1m`) — so every `30m` row above is IBKR's own answer to a size it
+did not know, never a 30-minute request made coarser. Core 2.2.0 refuses `30m` before any
+request (`client._bar_problem`), and the menu offers `1d` and `1h` only, held by
+`test_every_bar_the_menu_offers_is_a_size_the_core_accepts`. A paged load at `30min` has not
+been measured.
 
 `_infer_bar_label` ([`panel_chart.py`](../../claudia/panel_chart.py)) now derives the bar size
 from the frame's own **median** spacing and the pane titles what the data actually is:
