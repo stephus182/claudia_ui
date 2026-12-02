@@ -67,6 +67,10 @@ async def record_and_execute(
     out-of-loop caller already wrapped it in `asyncio.to_thread`, and that stays here rather
     than at each site.
 
+    **It runs as the host** (`actor="host"`, core 2.2.0): every caller of this seam is
+    ClaudIA's own code, never the model, and the core's audit record names the caller it is
+    told of — `"model"` by default. The model's own calls (`agent.py`'s tool loop) keep it.
+
     **Success and failure alike; the raw result is the record.** The row is written before
     the caller gets a chance to interpret the outcome, which is `panel_pinescript`'s rule
     kept intact: a failing sink must not cost the record. A store that raises is logged and
@@ -107,7 +111,7 @@ async def record_and_execute(
             log.exception("Could not persist the %s tool call %r", origin, name)
 
     try:
-        result = await asyncio.to_thread(toolkit.execute, name, inputs)
+        result = await asyncio.to_thread(toolkit.execute, name, inputs, actor="host")
     except Exception as exc:
         _record(f"{type(exc).__name__}: {exc}")
         raise

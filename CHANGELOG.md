@@ -42,6 +42,13 @@ documents under `docs/`.
 
 ### Fixed
 
+- **ClaudIA's own tool calls are recorded as the host's, not the model's** (core 2.2.0).
+  `record_and_execute` — the seam behind the startup Flex sync, the coverage check and the
+  chart's Load button — passes `actor="host"` to `ClaudeToolkit.execute`, whose audit record
+  names the caller it is told of and says `model` when told nothing. The model's tool loop and
+  `get_ledger` (reached by the model's `get_live_pnl`) keep the default. The eight assertions
+  that checked the call without the keyword (`tests/test_tool_record.py`,
+  `tests/test_panel_app.py`) expect it now.
 - **The forward-compatibility CI lane now proves its editable override took, instead of
   printing a path.** That lane installs `ibkr_core_mcp` from a checkout of `main` over the
   PyPI copy; if the install silently failed, every seam assertion in it ran against the

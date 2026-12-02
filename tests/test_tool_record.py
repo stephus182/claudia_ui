@@ -35,12 +35,17 @@ def toolkit():
 
 @pytest.mark.asyncio
 async def test_it_returns_what_the_tool_returned(toolkit):
-    """The seam is transparent: callers keep the result shape they had before."""
+    """The seam is transparent: callers keep the result shape they had before.
+
+    The call is labelled the host's own: every caller of this seam is ClaudIA's code (a startup
+    task, a button), never the model, and core 2.2.0's audit record names the caller `execute`
+    is given — `"model"` when it is given none.
+    """
     result = await record_and_execute(
         toolkit, "sync_flex_trades", {}, store=None, session_id=None, origin=STARTUP_ORIGIN
     )
     assert result == ("42 trades synced", None)
-    toolkit.execute.assert_called_once_with("sync_flex_trades", {})
+    toolkit.execute.assert_called_once_with("sync_flex_trades", {}, actor="host")
 
 
 @pytest.mark.asyncio

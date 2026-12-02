@@ -1317,7 +1317,7 @@ async def test_flex_sync_runs_when_the_previous_weekdays_statement_is_missing(ca
     ):
         spawned = await _maybe_background_flex_sync(MagicMock(), toolkit, ibkr_offline=False)
         await _drain_flex_sync()
-    toolkit.execute.assert_any_call("sync_flex_trades", {})
+    toolkit.execute.assert_any_call("sync_flex_trades", {}, actor="host")
     assert spawned is True  # the store settles when `on_done` runs, not before (gap #99)
     toolkit.store.get_trade_date_coverage.assert_not_called()
     assert any(
@@ -1357,7 +1357,7 @@ async def test_flex_sync_runs_and_backs_up_when_stale_and_never_attempted():
     ):
         await _maybe_background_flex_sync(syslog, toolkit, ibkr_offline=False)
         await _drain_flex_sync()
-    toolkit.execute.assert_called_once_with("sync_flex_trades", {})
+    toolkit.execute.assert_called_once_with("sync_flex_trades", {}, actor="host")
     # upload_account_sqlite, not upload_account_file: store.db runs in WAL mode, so a raw
     # byte read would miss commits still in store.db-wal and could tear mid-checkpoint.
     toolkit._cache.upload_account_sqlite.assert_called_once_with(
@@ -1392,7 +1392,7 @@ async def test_the_startup_flex_sync_leaves_a_tool_row(monkeypatch):
         await _drain_flex_sync()
 
     # the tool itself still ran exactly as before
-    toolkit.execute.assert_called_once_with("sync_flex_trades", {})
+    toolkit.execute.assert_called_once_with("sync_flex_trades", {}, actor="host")
     rows = [c for c in store.add_message.call_args_list if c.args[1:2] == ("tool",)]
     assert rows, "the startup sync left no record that it ran"
     kwargs = rows[0].kwargs
@@ -1515,7 +1515,7 @@ async def test_no_upload_when_the_pull_changed_nothing():
         await _maybe_background_flex_sync(syslog, toolkit, ibkr_offline=False)
         await _drain_flex_sync()
 
-    toolkit.execute.assert_called_once_with("sync_flex_trades", {})
+    toolkit.execute.assert_called_once_with("sync_flex_trades", {}, actor="host")
     toolkit._cache.upload_account_sqlite.assert_not_called()
 
 
@@ -4247,7 +4247,7 @@ async def test_an_empty_trades_table_triggers_the_first_ever_sync(caplog):
         await _maybe_background_flex_sync(MagicMock(), toolkit, ibkr_offline=False)
         await _drain_flex_sync()
 
-    toolkit.execute.assert_called_once_with("sync_flex_trades", {})
+    toolkit.execute.assert_called_once_with("sync_flex_trades", {}, actor="host")
     assert not any("data current" in r.message for r in caplog.records), (
         "an empty dataset was described as current"
     )
@@ -4265,7 +4265,7 @@ async def test_an_empty_store_pulls(caplog):
         await _maybe_background_flex_sync(MagicMock(), toolkit, ibkr_offline=False)
         await _drain_flex_sync()
 
-    toolkit.execute.assert_any_call("sync_flex_trades", {})
+    toolkit.execute.assert_any_call("sync_flex_trades", {}, actor="host")
     assert not any("Flex sync skipped" in r.message for r in caplog.records)
     assert any("Flex sync due" in r.message and "nothing" in r.message for r in caplog.records)
 
@@ -4283,7 +4283,7 @@ async def test_the_core_staleness_flag_decides_nothing_any_more(caplog):
     with caplog.at_level(logging.INFO):
         await _maybe_background_flex_sync(MagicMock(), toolkit, ibkr_offline=False)
         await _drain_flex_sync()
-    toolkit.execute.assert_any_call("sync_flex_trades", {})
+    toolkit.execute.assert_any_call("sync_flex_trades", {}, actor="host")
     toolkit.store.get_trade_date_coverage.assert_not_called()
     assert not any("data current" in r.message for r in caplog.records)
 
