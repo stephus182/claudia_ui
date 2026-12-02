@@ -236,7 +236,7 @@ pull itself runs as a background asyncio task (non-blocking) after it. The welco
 dataset line says "startup Flex pull running — this line updates when it lands" while the
 pull is in flight; once it lands, `_refresh_opening_after_pull` rebuilds the line from a
 fresh store read and **rewrites it in place** (the same chat message, no new line — the
-System log keeps the ✅ sync result as the event record) and re-stamps the model's trade
+System log keeps the sync tool's own text as the event record) and re-stamps the model's trade
 context, whatever the pull brought — the rebuilt line names the statement held and when Flex
 was pulled, so it needs no separate note. Until 2026-09-26 the line and the model's context
 were stamped once, seconds before the pull landed, and stayed stale for the whole session —

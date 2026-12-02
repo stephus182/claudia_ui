@@ -53,6 +53,12 @@ documents under `docs/`.
 
 ### Fixed
 
+- **The startup Flex sync's System log line no longer puts a check mark beside whatever the
+  tool said.** `execute` returns text only, so a refusal (core 2.2.0's rate limit, a schema
+  refusal) or a handler's failure ("Flex Query not configured…") comes back as an ordinary
+  result, and the line read `✅ <that text>`. It is now `Startup Flex sync — <the tool's own
+  text>`. The two tests that pinned the check mark expect the line exactly, and
+  `docs/startup-flow.md` follows.
 - **ClaudIA's own tool calls are recorded as the host's, not the model's** (core 2.2.0).
   `record_and_execute` — the seam behind the startup Flex sync, the coverage check and the
   chart's Load button — passes `actor="host"` to `ClaudeToolkit.execute`, whose audit record

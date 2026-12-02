@@ -1050,7 +1050,10 @@ async def _maybe_background_flex_sync(
                 session_id=session_id,
                 origin=STARTUP_ORIGIN,
             )
-            syslog.say(f"✅ {result}")
+            # The tool's own text, under a label naming the call — never a check mark: it
+            # returns text only, and a refusal (core 2.2.0's rate limit, a schema refusal) or
+            # a handler's failure comes back the same way, as an ordinary result.
+            syslog.say(f"Startup Flex sync — {result}")
             after = await asyncio.to_thread(dataset_fingerprint, cfg.sqlite_path)
             # Back up the updated store.db to Drive account_data/.
             # upload_account_sqlite, not upload_account_file: store.db runs in WAL mode, so

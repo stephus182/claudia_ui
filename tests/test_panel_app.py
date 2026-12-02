@@ -1365,7 +1365,7 @@ async def test_flex_sync_runs_and_backs_up_when_stale_and_never_attempted():
     )
     toolkit._cache.upload_account_file.assert_not_called()
     sent = [c.args[0] for c in syslog.say.call_args_list]
-    assert any(str(s).startswith("✅") for s in sent)
+    assert "Startup Flex sync — synced 3 trades" in sent
 
 
 @pytest.mark.real_flex_sync
@@ -1586,7 +1586,13 @@ async def test_a_pull_that_breaks_the_dataset_is_reported_not_swallowed(caplog):
 @pytest.mark.real_flex_sync
 @pytest.mark.asyncio
 async def test_a_sound_pull_stays_quiet():
-    """No second message on the happy path — the ✅ sync line is the whole report."""
+    """No second message on the happy path — the sync's own line is the whole report.
+
+    That line is the tool's text under a label naming the call, and no check mark: `execute`
+    returns text only, and a refusal (core 2.2.0's rate limit, a schema refusal) or a
+    handler's failure comes back the same way, so a ✅ would sit beside it (operator,
+    2026-12-02: the result, not a check mark that cannot be kept honestly).
+    """
     from claudia.flex_sync import DatasetValidity
     from claudia.panel_app import _maybe_background_flex_sync
 
@@ -1600,7 +1606,7 @@ async def test_a_sound_pull_stays_quiet():
         await _drain_flex_sync()
 
     sent = [str(c.args[0]) for c in syslog.say.call_args_list]
-    assert len(sent) == 1 and sent[0].startswith("✅")
+    assert sent == ["Startup Flex sync — synced 3 trades"]
 
 
 @pytest.mark.real_flex_sync
