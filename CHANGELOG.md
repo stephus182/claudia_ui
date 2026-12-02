@@ -72,6 +72,15 @@ documents under `docs/`.
 
 ### Added
 
+- **Tests: the core's tools reach the API non-strict** (core 2.2.0; tests only — nothing
+  installed changes). `test_the_core_tools_are_sent_non_strict` builds the list ClaudIA sends
+  from the real toolkit, with no network, and asserts that every core tool is in it, that none
+  carries `strict`, and that at least one carries what strict mode refuses (a `maxLength` or a
+  lookahead); it was watched failing on a mutant that set `strict` on one core tool.
+  `test_live_api_accepts_the_core_tools_non_strict` (opt-in, `live_api`, two billed requests)
+  sends that list, then as its control the same list with `get_order_status` strict, which must
+  be refused with a 400 naming `maxLength` or the pattern; it prints the request's
+  `input_tokens`. Not run yet: the operator runs it where ClaudIA's own store holds the key.
 - `claudia.install_check.core_install_origin()` — `editable` / `directory` / `index` /
   `unknown` for the installed core, read from PEP 610 metadata, with `python -m
   claudia.install_check [--require-editable]` as its entry point. The module had no entry

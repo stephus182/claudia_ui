@@ -586,6 +586,48 @@ def test_all_tools_last_entry_carries_cache_marker():
     assert all("cache_control" not in t for t in tools[:-1])
 
 
+def _carries_a_construct_strict_mode_refuses(node: object) -> bool:
+    """A `maxLength`, or a lookaround in a `pattern`, anywhere under `node`."""
+    if isinstance(node, dict):
+        pattern = node.get("pattern")
+        if "maxLength" in node or (isinstance(pattern, str) and re.search(r"\(\?<?[=!]", pattern)):
+            return True
+        return any(_carries_a_construct_strict_mode_refuses(v) for v in node.values())
+    if isinstance(node, list):
+        return any(_carries_a_construct_strict_mode_refuses(v) for v in node)
+    return False
+
+
+def _real_toolkit() -> Any:
+    """The core's toolkit on doubles: its `.tools` is the list ClaudIA sends; nothing is called."""
+    from ibkr_core_mcp import ClaudeToolkit
+
+    return ClaudeToolkit(
+        client=MagicMock(), cache=MagicMock(), store=MagicMock(), config=MagicMock()
+    )
+
+
+def test_the_core_tools_are_sent_non_strict():
+    """Every core tool is in the list ClaudIA sends, and none of them carries `strict`.
+
+    Since core 2.2.0 every string parameter of a core tool has a `maxLength`, and many
+    patterns end on a lookahead. Anthropic's strict tool use supports neither and answers a
+    request using one with a 400 (core `docs/consumers.md`, citing the structured-outputs page
+    read 2026-12-01), so a strict core tool would fail every request. Only ClaudIA's own
+    proposal tools set `strict`. What the API accepts is shown by a request:
+    `test_live_api_accepts_the_core_tools_non_strict`.
+    """
+    agent = _make_agent()
+    agent._toolkit = _real_toolkit()
+    core = {t["name"] for t in agent._toolkit.tools}
+    sent = [t for t in agent._all_tools if t["name"] in core]
+
+    assert {t["name"] for t in sent} == core
+    assert [t["name"] for t in sent if t.get("strict")] == []
+    # The reason, held in the test: with no such construct, strict would be harmless.
+    assert any(_carries_a_construct_strict_mode_refuses(t["input_schema"]) for t in sent)
+
+
 # ── Prompt caching: _system_blocks (system breakpoint) ───────────────────────
 
 
@@ -3629,6 +3671,64 @@ def test_live_api_accepts_the_emission_record_channel():
             pytest.fail(
                 f"live API rejected the emission-record channel ({label}) on {model}: {exc}"
             )
+
+
+@pytest.mark.live_api
+@pytest.mark.skipif(
+    os.environ.get("CLAUDIA_LIVE_SCHEMA_CHECK") != "1",
+    reason="live API check is opt-in: set CLAUDIA_LIVE_SCHEMA_CHECK=1",
+)
+def test_live_api_accepts_the_core_tools_non_strict():
+    """The tool list ClaudIA sends on core 2.2.0 is accepted, and the same list with one core
+    tool made strict is refused — that control is how this test is seen to fail.
+
+    `test_the_core_tools_are_sent_non_strict` holds the list's shape with no network; only a
+    request shows what the API accepts. The core's own note says "Not yet seen on a live
+    request" (`docs/consumers.md`). The control's tool, `get_order_status`, carries nothing
+    strict mode lacks but a `maxLength` and a lookahead, so its 400 must name one of them.
+    TradingView's tools are not in the list: the sidecar adds them at runtime.
+
+    Opt-in — two billed requests at `max_tokens=1`; the key comes from the store ClaudIA itself
+    reads, never from a copy made for the test:
+
+        CLAUDIA_LIVE_SCHEMA_CHECK=1 pytest tests/test_agent.py -m live_api -k core_tools_non_strict -v -rP
+    """
+    import anthropic
+
+    from claudia import env_file
+
+    key = env_file.anthropic_api_key()
+    if key is None:
+        pytest.fail(f"CLAUDIA_LIVE_SCHEMA_CHECK=1 but {env_file.model_unreachable_reason()}")
+
+    agent = _make_agent()
+    agent._toolkit = _real_toolkit()
+    # Plain dicts, as agent.py sends them; `Any` stands for the SDK's TypedDicts.
+    tools: list[Any] = agent._all_tools
+    control: list[Any] = [
+        {**t, "strict": True} if t["name"] == "get_order_status" else t for t in tools
+    ]
+    assert control != tools
+
+    model = os.environ.get("CLAUDIA_MODEL", "claude-opus-4-8")
+    messages: list[Any] = [{"role": "user", "content": "Reply with one word."}]
+    client = anthropic.Anthropic(api_key=key.get_secret_value())
+    try:
+        response = client.messages.create(model=model, max_tokens=1, messages=messages, tools=tools)
+    except anthropic.BadRequestError as exc:  # pragma: no cover - only on API change
+        pytest.fail(f"live API refused the tool list ClaudIA sends on {model}: {exc}")
+    print(
+        f"accepted on {model}: {len(tools)} tools, {len(json.dumps(tools))} characters, "
+        f"input_tokens={response.usage.input_tokens}"
+    )
+
+    with pytest.raises(anthropic.BadRequestError) as refused:
+        client.messages.create(model=model, max_tokens=1, messages=messages, tools=control)
+    said = str(refused.value)
+    print(f"control refused: {said}")
+    assert re.search(r"maxlength|pattern|look(ahead|around|behind)", said.lower()), (
+        f"the control was refused, but not for maxLength or the pattern: {said}"
+    )
 
 
 # ── Safety block: derived figures (2026-08-03 live finding) ───────────────────
