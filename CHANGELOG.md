@@ -53,6 +53,15 @@ documents under `docs/`.
 
 ### Fixed
 
+- **The Drive sign-in is described as core 2.2.0 makes it: a command, never by itself.** With
+  no usable token, `GDriveSync`'s error said "Authenticate via GDriveCache (ibkr_core_mcp)
+  first", a flow 2.2.0 removed, and the Drive button's failure line ("token invalid or API
+  unreachable") named no way out. Both now give the core's command with ClaudIA's own `.env` —
+  "in a terminal with ClaudIA's .venv active, run python -m ibkr_core_mcp.gdrive_auth
+  --env-file <ClaudIA's .env>" — from one function, `gdrive_sync.sign_in_instruction()`, and
+  the button's line ends "then click Drive". The module's docstrings, `docs/connectivity.md`
+  and `docs/gdrive-sync-reference.md` follow. Not yet seen live: the operator's live Drive
+  test comes with the new setup.
 - **The startup Flex sync's System log line no longer puts a check mark beside whatever the
   tool said.** `execute` returns text only, so a refusal (core 2.2.0's rate limit, a schema
   refusal) or a handler's failure ("Flex Query not configured…") comes back as an ordinary

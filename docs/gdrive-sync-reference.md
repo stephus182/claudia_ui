@@ -33,9 +33,11 @@ process (claudia_ui imports ibkr_core_mcp directly). They are not in a service/c
 relationship: each builds its own `googleapiclient.discovery.build("drive", "v3", ...)`
 service object. As of 2026-07-10 both delegate the actual credential load/refresh/persist
 logic to the shared `ibkr_core_mcp.gdrive_auth` module (see
-`docs/plans/archive/gdrive/2026-07-10-gdrive-auth-dedup-design.md`) — `GDriveCache` additionally
-owns the interactive first-time OAuth bootstrap, which `GDriveSync` deliberately does not
-have (it raises if no valid token exists, rather than popping a browser mid-chat-session).
+`docs/plans/archive/gdrive/2026-07-10-gdrive-auth-dedup-design.md`). Since core 2.2.0 neither
+class signs in: with no usable token each raises, naming the core's sign-in command,
+`python -m ibkr_core_mcp.gdrive_auth`, which the operator runs once in a terminal (opening a
+browser) — `GDriveSync`'s message adds `--env-file` with ClaudIA's `.env`
+(`gdrive_sync.sign_in_instruction()`), without which the command signs in to another token file.
 
 ## Drive folder layout
 

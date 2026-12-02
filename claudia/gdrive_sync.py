@@ -4,8 +4,8 @@ Downloads claudia.db from Drive at session start; uploads at stop.
 Reads context.md / principles.md from Drive if present (fallback: local files).
 
 Enabled automatically when GOOGLE_DRIVE_FOLDER_ID is set.
-Does NOT run an interactive OAuth flow — requires an existing valid token file.
-Authenticate first via GDriveCache (ibkr_core_mcp / market data sync).
+Never signs in: it needs a usable token, which the core's sign-in command makes
+(`sign_in_instruction()`). Since core 2.2.0 nothing signs in by itself, `GDriveCache` included.
 """
 
 from __future__ import annotations
@@ -29,6 +29,8 @@ from googleapiclient.discovery import build
 from googleapiclient.http import HttpRequest, MediaFileUpload, MediaIoBaseDownload
 from ibkr_core_mcp.config import Config
 from ibkr_core_mcp.gdrive_auth import load_or_refresh_credentials
+
+from claudia import env_file
 
 log = logging.getLogger(__name__)
 
@@ -55,6 +57,22 @@ _TEMP_COPY = re.compile(
 # When this module was imported. Every copy this process writes is newer; every copy an
 # earlier process left is older.
 _STARTED = time.time()
+
+
+def sign_in_instruction() -> str:
+    """How the operator signs in to Google Drive: the core's command, with ClaudIA's `.env`.
+
+    The command is the core's (`ibkr_core_mcp.gdrive_auth`, core 2.2.0), written here as text:
+    importing the core's `SIGN_IN_COMMAND` would fail the pinned-names contract while the
+    blocking CI lane installs 2.1.0. `--env-file` makes it read ClaudIA's `GDRIVE_*` settings;
+    without it the command finds another `.env` and signs in to another token file. The path is
+    read at call time, so the suite's stand-in is the one a test sees. One text, for the token
+    error in `_get_service` and the Drive button's failure line (`panel_app`).
+    """
+    return (
+        "in a terminal with ClaudIA's .venv active, run "
+        f"python -m ibkr_core_mcp.gdrive_auth --env-file {env_file.ENV_FILE}"
+    )
 
 
 def _sweep_stranded_copies(directory: Path) -> None:
@@ -140,11 +158,11 @@ class GDriveSync:
     def _get_service(self) -> Any:
         """Return an authenticated Drive API v3 service object (cached per instance).
 
-        Delegates token loading/refresh to ibkr_core_mcp.gdrive_auth.load_or_refresh_credentials
-        (shared with ibkr_core_mcp's GDriveCache). Unlike GDriveCache, this never runs the
-        interactive bootstrap flow — if no valid token exists, it raises, since popping a
-        browser mid-chat-session is not acceptable here. Authenticate via GDriveCache
-        (ibkr_core_mcp) first to establish the initial token.
+        Delegates token loading and refresh to the core's
+        `gdrive_auth.load_or_refresh_credentials`, the function behind the core's own Drive
+        classes (`require_credentials`). It never signs in — since core 2.2.0 nothing does by
+        itself: with no usable token it raises, and the message says how to sign in
+        (`sign_in_instruction()`).
 
         Source (Drive API v3 service): https://developers.google.com/drive/api/reference/rest/v3
         """
@@ -154,8 +172,8 @@ class GDriveSync:
             creds = load_or_refresh_credentials(self._config.gdrive_token_file, _SCOPES)
             if creds is None:
                 raise RuntimeError(
-                    f"GDrive token file not found or invalid: {self._config.gdrive_token_file}. "
-                    "Authenticate via GDriveCache (ibkr_core_mcp) first."
+                    "Google Drive is not signed in: no usable token at "
+                    f"{self._config.gdrive_token_file}. To sign in once, {sign_in_instruction()}"
                 )
 
             # Google's documented pattern, verbatim in shape: a `requestBuilder` that gives

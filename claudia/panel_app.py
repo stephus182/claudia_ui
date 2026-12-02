@@ -80,7 +80,7 @@ from claudia.flex_sync import (
     validate_dataset,
 )
 from claudia.gateway_warnings import warn_if_login_refused, warn_if_session_borrowed
-from claudia.gdrive_sync import GDriveSync
+from claudia.gdrive_sync import GDriveSync, sign_in_instruction
 from claudia.install_check import warn_if_stale
 from claudia.live_realised import fetch_fills
 from claudia.opening_status import (
@@ -943,7 +943,11 @@ def _build_action_bar(
         if ok:
             syslog.say("✅ Drive connected.")
         else:
-            syslog.say("✕ Drive reconnect failed — token invalid or API unreachable.", "error")
+            syslog.say(
+                "✕ Drive reconnect failed — Drive is unreachable or not signed in. To sign in, "
+                f"{sign_in_instruction()}; then click Drive.",
+                "error",
+            )
         if _connectivity_checker is not None:
             await _connectivity_checker._run_checks()
 

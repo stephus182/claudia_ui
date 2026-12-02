@@ -427,6 +427,27 @@ def test_every_request_gets_its_own_http(sync):
     assert first.http.credentials is creds
 
 
+def test_no_usable_token_names_the_sign_in_command_with_claudias_env(sync):
+    """With no usable token the error says how to sign in: the core's command, ClaudIA's `.env`.
+
+    Since core 2.2.0 nothing signs in by itself — `GDriveCache` no longer opens a browser — and
+    the token is made by `python -m ibkr_core_mcp.gdrive_auth`, which reads `GDRIVE_TOKEN_FILE`
+    and `GDRIVE_CREDENTIALS_FILE` from the `.env` its `--env-file` names. Without it the command
+    finds another `.env` and signs in to another token file.
+    """
+    from claudia import env_file
+
+    with (
+        patch("claudia.gdrive_sync.load_or_refresh_credentials", return_value=None),
+        pytest.raises(RuntimeError) as raised,
+    ):
+        sync._get_service()
+
+    said = str(raised.value)
+    assert "python -m ibkr_core_mcp.gdrive_auth" in said
+    assert f"--env-file {env_file.ENV_FILE}" in said
+
+
 # ── G1: upload_db must upload a WAL-consistent snapshot ──────────────────────
 
 

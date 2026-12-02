@@ -83,8 +83,7 @@ goes red it means one of:
 | Cause | Fix |
 |---|---|
 | Network unreachable | Restore internet connectivity; checker auto-recovers |
-| Token file deleted | Re-run `ibkr_core_mcp` GDriveCache OAuth flow to regenerate `token_ibkr_core_mcp.json` |
-| OAuth app revoked | Re-authorize via Google Account → Security → Third-party apps |
+| No usable token — the file `GDRIVE_TOKEN_FILE` names is missing or unreadable, or its access was revoked | Sign in once, in a terminal with ClaudIA's `.venv` active: `python -m ibkr_core_mcp.gdrive_auth --env-file <ClaudIA's .env>` (core 2.2.0; it opens a browser and writes the token, mode 0600). Then click **Drive** under the chat. Nothing signs in by itself, and the Drive button's failure line names the same command |
 
 The checker auto-detects recovery on the next poll cycle.
 

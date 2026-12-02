@@ -3340,8 +3340,13 @@ async def test_drive_button_reconnects_the_sync_client_and_repolls(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_drive_button_reports_a_failed_reconnect_as_an_error(monkeypatch):
-    """A False from reconnect() is an error line in the log, not a green light."""
-    from claudia import panel_app
+    """A False from reconnect() is an error line in the log, not a green light.
+
+    The line says how to sign in — the core's command with ClaudIA's `.env` (since core 2.2.0
+    nothing signs in by itself) — and that a click on Drive connects after (operator,
+    2026-12-02: "drive failure in system logs / connection by clicking the button").
+    """
+    from claudia import env_file, panel_app
 
     chat, _, _ = await _build_chat_with_ibkr(ibkr_offline=True)
     sync = MagicMock()
@@ -3349,7 +3354,10 @@ async def test_drive_button_reports_a_failed_reconnect_as_an_error(monkeypatch):
     monkeypatch.setattr(panel_app, "_gdrive_sync", sync)
     monkeypatch.setattr(panel_app, "_connectivity_checker", None)
     await _get_click_callback(_bar_button(chat, "gdrive"))(None)
-    assert any("Drive reconnect failed" in t for t in _log_texts(chat))
+    failed = [t for t in _log_texts(chat) if "Drive reconnect failed" in t]
+    assert len(failed) == 1
+    assert f"python -m ibkr_core_mcp.gdrive_auth --env-file {env_file.ENV_FILE}" in failed[0]
+    assert "click Drive" in failed[0]
 
 
 @pytest.mark.asyncio
