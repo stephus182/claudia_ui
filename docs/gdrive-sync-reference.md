@@ -39,7 +39,10 @@ class signs in: with no usable token each raises, naming the core's sign-in comm
 browser) — `GDriveSync`'s message adds `--env-file` with ClaudIA's `.env`
 (`gdrive_sync.sign_in_instruction()`), so the command reads ClaudIA's settings whatever the
 install. Without it the command looks for a `.env` upward from the core's own folder, which
-reaches ClaudIA's only when the core is installed inside ClaudIA's `.venv`.
+reaches ClaudIA's only when the core is installed inside ClaudIA's `.venv`. The instruction is
+built on the core's `SIGN_IN_COMMAND`, with the path quoted for the shell, and
+`tests/test_gdrive_sync.py` runs the core's own `main` on it, split as a shell splits it, to
+check that it reads the token file `GDriveSync` reads (2026-12-02).
 
 ## Drive folder layout
 

@@ -3393,7 +3393,8 @@ async def test_drive_button_reports_a_failed_reconnect_as_an_error(monkeypatch):
     is what is checked: the System log keeps it in `entries`, and the level only in the line it
     renders.
     """
-    from claudia import env_file, panel_app
+    from claudia import panel_app
+    from claudia.gdrive_sync import sign_in_instruction
 
     chat, _, _ = await _build_chat_with_ibkr(ibkr_offline=True)
     sync = MagicMock()
@@ -3403,8 +3404,7 @@ async def test_drive_button_reports_a_failed_reconnect_as_an_error(monkeypatch):
     await _get_click_callback(_bar_button(chat, "gdrive"))(None)
     failed = [t for t in _log_texts(chat) if "Drive reconnect failed" in t]
     assert len(failed) == 1
-    assert f"python -m ibkr_core_mcp.gdrive_auth --env-file {env_file.ENV_FILE}" in failed[0]
-    assert "click Drive" in failed[0]
+    assert f"{sign_in_instruction()}; then click Drive." in failed[0]
 
 
 @pytest.mark.asyncio

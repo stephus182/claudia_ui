@@ -60,10 +60,16 @@ documents under `docs/`.
   unreachable") named no way out. Both now give the core's command with ClaudIA's own `.env` —
   "in a terminal with ClaudIA's .venv active, run python -m ibkr_core_mcp.gdrive_auth
   --env-file <ClaudIA's .env>" — from one function, `gdrive_sync.sign_in_instruction()`, and
-  the button's line ends "then click Drive". The module's docstrings, `docs/connectivity.md`
-  (with a row for a token file the core raises on, which signing in alone does not cure) and
-  `docs/gdrive-sync-reference.md` follow. Not yet seen live: the operator's live Drive
-  test comes with the new setup.
+  the button's line ends "then click Drive". The command is the core's `SIGN_IN_COMMAND`, not a
+  copy of its text, and the path is quoted for the shell (operator, 2026-12-02: "use the core
+  def and keep it consistent"). A test removes the ambiguity: it splits the instruction as a
+  shell does, runs the core's own `main` on it with only the token load replaced, and checks
+  that it reads the token file ClaudIA reads (`env_file.core_config()`). It failed first on a
+  folder name with a space, and on two mutants (no `--env-file`; the command spelled by hand).
+  `SIGN_IN_COMMAND` joins the cross-repo contract's import list. The module's docstrings,
+  `docs/connectivity.md` (with a row for a token file the core raises on, which signing in
+  alone does not cure) and `docs/gdrive-sync-reference.md` follow. Not yet seen live: the
+  operator's live Drive test comes with the new setup.
 - **The startup Flex sync's check mark is the store's answer, not a mark beside whatever the
   tool said.** `execute` returns text only, so a refusal (core 2.2.0's rate limit) or a
   handler's failure ("Could not resolve account ID…", an error) comes back as an ordinary

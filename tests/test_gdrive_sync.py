@@ -1,16 +1,20 @@
 """Tests for GDriveSync — Drive download/upload for claudia.db and text files."""
 
 import contextlib
+import importlib
 import logging
 import os
+import shlex
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from ibkr_core_mcp.gdrive_auth import SIGN_IN_COMMAND
 
-from claudia.gdrive_sync import GDriveSync
+from claudia import env_file
+from claudia.gdrive_sync import GDriveSync, sign_in_instruction
 
 
 @pytest.fixture
@@ -434,19 +438,53 @@ def test_no_usable_token_names_the_sign_in_command_with_claudias_env(sync):
     the token is made by `python -m ibkr_core_mcp.gdrive_auth`, which reads `GDRIVE_TOKEN_FILE`
     and `GDRIVE_CREDENTIALS_FILE` from the `.env` its `--env-file` names. Without it the command
     looks for a `.env` upward from the core's own folder, which reaches ClaudIA's only when the
-    core is installed inside ClaudIA's `.venv`.
+    core is installed inside ClaudIA's `.venv`. What the instruction says is the next test's.
     """
-    from claudia import env_file
-
     with (
         patch("claudia.gdrive_sync.load_or_refresh_credentials", return_value=None),
         pytest.raises(RuntimeError) as raised,
     ):
         sync._get_service()
 
-    said = str(raised.value)
-    assert "python -m ibkr_core_mcp.gdrive_auth" in said
-    assert f"--env-file {env_file.ENV_FILE}" in said
+    assert sign_in_instruction() in str(raised.value)
+
+
+def test_the_sign_in_command_shown_reads_the_token_file_claudia_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The command ClaudIA tells the operator to run signs in to the token file ClaudIA reads.
+
+    The instruction is split as a shell splits it and handed to the core's own `main`, with
+    only `load_or_refresh_credentials` replaced (it answers "usable"), so nothing is read,
+    refreshed or signed in. ClaudIA's side is `env_file.core_config()`, from which `panel_app`
+    builds `GDriveSync`; it runs after the command, because it exports the file's settings and
+    the command would then take them from the environment instead of the file. The folder's
+    name has a space, as an install path may, and neither setting is in the environment, as
+    in the operator's terminal (operator, 2026-12-02: "need to make a test to remove any
+    ambiguity").
+    """
+    folder = tmp_path / "ClaudIA install"
+    folder.mkdir()
+    token = folder / "token.json"
+    dotenv_file = folder / ".env"
+    dotenv_file.write_text(
+        f"GDRIVE_TOKEN_FILE={token}\nGDRIVE_CREDENTIALS_FILE={folder / 'client.json'}\n"
+    )
+    dotenv_file.chmod(0o600)
+    monkeypatch.setattr(env_file, "ENV_FILE", dotenv_file)
+    for name in ("GDRIVE_TOKEN_FILE", "GDRIVE_CREDENTIALS_FILE"):
+        monkeypatch.setenv(name, "")  # recorded, so teardown also drops what core_config() sets
+        monkeypatch.delenv(name)
+
+    argv = shlex.split(sign_in_instruction().split(" run ", 1)[1])
+    assert argv[:3] == shlex.split(SIGN_IN_COMMAND)
+    command = importlib.import_module(argv[2])
+    usable = MagicMock(return_value=object())
+    with patch.object(command, "load_or_refresh_credentials", usable):
+        assert command.main(argv[3:]) == 0
+
+    assert usable.call_args.args[0] == token
+    assert env_file.core_config().gdrive_token_file == token
 
 
 # ── G1: upload_db must upload a WAL-consistent snapshot ──────────────────────

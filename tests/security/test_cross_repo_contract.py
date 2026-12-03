@@ -106,9 +106,12 @@ IMPORTED_API: dict[str, tuple[str, ...]] = {
     "ibkr_core_mcp.auth": ("BrowserCookieAuth",),
     # Both imported at module level by `gdrive_sync`. `load_or_refresh_credentials` is in
     # neither the core's `__init__` nor its README or consumers guide (checked 2026-09-30):
-    # an unexported seam, which is what this list exists to hold.
+    # an unexported seam, which is what this list exists to hold. `SIGN_IN_COMMAND` (core
+    # 2.2.0, named in its consumers guide) is the command `sign_in_instruction()` is built on,
+    # so the text ClaudIA shows cannot drift from the core's (operator, 2026-12-02: "use the
+    # core def and keep it consistent").
     "ibkr_core_mcp.config": ("Config", "EnvFile", "SECRET_NAMES", "load_env_file"),
-    "ibkr_core_mcp.gdrive_auth": ("load_or_refresh_credentials",),
+    "ibkr_core_mcp.gdrive_auth": ("SIGN_IN_COMMAND", "load_or_refresh_credentials"),
 }
 
 # The gated entry points — three, plus the bracket and attach writes since 2026-10-18
