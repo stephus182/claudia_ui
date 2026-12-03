@@ -1365,7 +1365,8 @@ async def test_flex_sync_runs_and_backs_up_when_stale_and_never_attempted():
     )
     toolkit._cache.upload_account_file.assert_not_called()
     sent = [c.args[0] for c in syslog.say.call_args_list]
-    assert "Startup Flex sync — synced 3 trades" in sent
+    # The stub's store path holds no statement, so the line is ⚠: the mark is the store's.
+    assert "⚠ Startup Flex sync — synced 3 trades" in sent
 
 
 @pytest.mark.real_flex_sync
@@ -1588,27 +1589,69 @@ async def test_a_pull_that_breaks_the_dataset_is_reported_not_swallowed(caplog):
 async def test_a_sound_pull_stays_quiet():
     """No second message on the happy path — the sync's own line is the whole report.
 
-    That line is the tool's text under a label naming the call, and no check mark: `execute`
-    returns text only, and a refusal (core 2.2.0's rate limit) or a handler's failure ("Could
-    not resolve account ID…", an error) comes back the same way, so a ✅ beside the text would
-    sit beside those too. The operator, 2026-12-02: "I prefer keeping the checkmark if we can,
-    otherwise result is fine". An honest one would need new code that reads the store after
-    the call, not the text; it is not built.
+    The line is the tool's text under a label naming the call, marked ✅ because the store now
+    holds the newest statement that can exist: the rule that decided to pull, asked again after
+    the call (operator, 2026-12-02: "show ✅/⚠"). The mark is read from the store, never from
+    the text — a refusal or a handler's failure comes back as ordinary text too.
     """
+    from datetime import date
+
     from claudia.flex_sync import DatasetValidity
     from claudia.panel_app import _maybe_background_flex_sync
 
     toolkit = _flex_toolkit(stale=True)
     syslog = MagicMock()
     with (
+        # Monday 10:44 ET: the newest statement that can exist is Friday's.
+        patch("claudia.panel_app._now_utc", return_value=datetime(2026, 9, 28, 14, 44, tzinfo=UTC)),
+        # Thursday's before the pull (so it is due), Friday's after it.
+        patch(
+            "claudia.panel_app.statement_through",
+            side_effect=[date(2026, 9, 24), date(2026, 9, 25)],
+        ),
         patch("claudia.panel_app.dataset_fingerprint", return_value=None),
         patch("claudia.panel_app.validate_dataset", return_value=DatasetValidity((), empty=True)),
     ):
         await _maybe_background_flex_sync(syslog, toolkit, ibkr_offline=False)
         await _drain_flex_sync()
 
-    sent = [str(c.args[0]) for c in syslog.say.call_args_list]
-    assert sent == ["Startup Flex sync — synced 3 trades"]
+    said = [c.args for c in syslog.say.call_args_list]
+    assert said == [("✅ Startup Flex sync — synced 3 trades", "info")]
+
+
+@pytest.mark.real_flex_sync
+@pytest.mark.asyncio
+async def test_a_pull_that_leaves_the_store_behind_is_a_warning():
+    """✅ only when the store holds the newest statement after the call; anything short is ⚠.
+
+    A refusal is the plain case: `execute` returns it as ordinary text, the store is as it was,
+    and the line says so at warning level. The mark is the store's answer, not the text's
+    (operator, 2026-12-02: "show ✅/⚠").
+    """
+    from datetime import date
+
+    from claudia.flex_sync import DatasetValidity
+    from claudia.panel_app import _maybe_background_flex_sync
+
+    refused = (
+        "Refused: the limit is 60 tool calls in 60 seconds, and it is reached. "
+        "Wait a little, then try again. Nothing ran."
+    )
+    toolkit = _flex_toolkit(stale=True)
+    toolkit.execute.return_value = (refused, None)
+    syslog = MagicMock()
+    with (
+        patch("claudia.panel_app._now_utc", return_value=datetime(2026, 9, 28, 14, 44, tzinfo=UTC)),
+        # Thursday's statement before the call and after it: still short of Friday's.
+        patch("claudia.panel_app.statement_through", return_value=date(2026, 9, 24)),
+        patch("claudia.panel_app.dataset_fingerprint", return_value=None),
+        patch("claudia.panel_app.validate_dataset", return_value=DatasetValidity((), empty=True)),
+    ):
+        await _maybe_background_flex_sync(syslog, toolkit, ibkr_offline=False)
+        await _drain_flex_sync()
+
+    said = [c.args for c in syslog.say.call_args_list]
+    assert said == [(f"⚠ Startup Flex sync — {refused}", "warning")]
 
 
 @pytest.mark.real_flex_sync

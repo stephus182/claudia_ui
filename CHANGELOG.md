@@ -64,11 +64,14 @@ documents under `docs/`.
   (with a row for a token file the core raises on, which signing in alone does not cure) and
   `docs/gdrive-sync-reference.md` follow. Not yet seen live: the operator's live Drive
   test comes with the new setup.
-- **The startup Flex sync's System log line no longer puts a check mark beside whatever the
+- **The startup Flex sync's check mark is the store's answer, not a mark beside whatever the
   tool said.** `execute` returns text only, so a refusal (core 2.2.0's rate limit) or a
   handler's failure ("Could not resolve account ID…", an error) comes back as an ordinary
-  result, and the line read `✅ <that text>`. It is now `Startup Flex sync — <the tool's own
-  text>`. The two tests that pinned the check mark expect the line exactly, and
+  result, and the line read `✅ <that text>`. The line is now `✅ Startup Flex sync — <the
+  tool's own text>` when the store holds, after the call, the newest statement that can exist
+  (the rule that decided to pull, asked again), and `⚠ …` at warning level otherwise, an
+  unreadable store included (operator, 2026-12-02: "show ✅/⚠"). Tests: the happy path, a
+  refusal that leaves the store behind, and a stub store that holds nothing;
   `docs/startup-flow.md` follows.
 - **ClaudIA's own tool calls are recorded as the host's, not the model's** (core 2.2.0).
   `record_and_execute` — the seam behind the startup Flex sync, the coverage check and the

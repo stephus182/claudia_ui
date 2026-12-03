@@ -1054,11 +1054,17 @@ async def _maybe_background_flex_sync(
                 session_id=session_id,
                 origin=STARTUP_ORIGIN,
             )
-            # The tool's own text, under a label naming the call — never a check mark: it
-            # returns text only, and a refusal (core 2.2.0's rate limit) or a handler's failure
-            # ("Could not resolve account ID…", an error) comes back the same way, as an
-            # ordinary result.
-            syslog.say(f"Startup Flex sync — {result}")
+            # ✅ only when the store now holds the newest statement that can exist: the rule
+            # that decided to pull (`_flex_pull_decision`), asked again after the call. Never
+            # read from the text — a refusal (core 2.2.0's rate limit) or a handler's failure
+            # ("Could not resolve account ID…", an error) comes back as ordinary text too
+            # (operator 2026-12-02: "show ✅/⚠"). An unreadable store is not current: ⚠.
+            held = await asyncio.to_thread(statement_through, cfg.sqlite_path)
+            current = not pull_due(_now_utc(), held)
+            syslog.say(
+                f"{'✅' if current else '⚠'} Startup Flex sync — {result}",
+                "info" if current else "warning",
+            )
             after = await asyncio.to_thread(dataset_fingerprint, cfg.sqlite_path)
             # Back up the updated store.db to Drive account_data/.
             # upload_account_sqlite, not upload_account_file: store.db runs in WAL mode, so
