@@ -74,16 +74,19 @@ documents under `docs/`.
   path is read from each process's own folder: `docs/connectivity.md` now says both.
   `SIGN_IN_COMMAND` joins the cross-repo contract's import list. The module's docstrings,
   `docs/connectivity.md` (with a row for a token file the core raises on, which signing in
-  alone does not cure) and `docs/gdrive-sync-reference.md` follow. Seen live on 2026-12-02:
-  run as printed with ClaudIA's daily `.env`, the command found the token file that `.env`
-  names and reported it usable.
-- **The startup Flex sync's check mark is the store's answer, not a mark beside whatever the
-  tool said.** `execute` returns text only, so a refusal (core 2.2.0's rate limit) or a
+  alone does not cure) and `docs/gdrive-sync-reference.md` follow. Seen live on 2026-12-02, in
+  part: run as printed with ClaudIA's daily `.env`, the command named the token file that
+  `.env` names and reported it usable. The shell was not checked for a `GDRIVE_*` value, which
+  would win over the file. A token was already there, so nothing was signed in, and ClaudIA
+  did not run: its own Drive code on this branch is seen live at the pin.
+- **The startup Flex sync's check mark is earned, not a mark beside whatever the tool said.**
+  `execute` returns text only, so a refusal (core 2.2.0's rate limit) or a
   handler's failure ("Could not resolve account ID…", an error) comes back as an ordinary
   result, and the line read `✅ <that text>`. The line is now `✅ Startup Flex sync — <the
   tool's own text>` when two things hold. The store holds, after the call, the newest statement
   that can exist (the rule that decided to pull, asked again). And the tool's text carries no ⚠
-  of its own: core 2.2.0 reports its Drive backup, its validation and its archive that way.
+  of its own: core 2.2.0 reports its Drive backup, its validation, its archive and a stale or
+  empty dataset that way.
   Otherwise the line is `⚠ …` at warning level, an unreadable store included. The text can
   lower the mark, never raise it (operator, 2026-12-02: "show ✅/⚠", then "agree" to the text
   lowering it). Tests: the happy path, a refusal that leaves the store behind, a ⚠ in the

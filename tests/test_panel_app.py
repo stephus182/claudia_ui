@@ -1625,8 +1625,8 @@ async def test_a_pull_that_leaves_the_store_behind_is_a_warning():
     """✅ only when the store holds the newest statement after the call; anything short is ⚠.
 
     A refusal is the plain case: `execute` returns it as ordinary text, the store is as it was,
-    and the line says so at warning level. The mark is the store's answer, not the text's
-    (operator, 2026-12-02: "show ✅/⚠").
+    and the line says so at warning level. The refusal carries no ⚠, so the mark here is the
+    store's answer alone (operator, 2026-12-02: "show ✅/⚠").
     """
     from datetime import date
 
@@ -1659,8 +1659,9 @@ async def test_a_pull_that_leaves_the_store_behind_is_a_warning():
 async def test_a_warning_in_the_tools_own_text_lowers_the_mark():
     """A current store with a ⚠ in the tool's own text is ⚠, never ✅ beside that ⚠.
 
-    Core 2.2.0's `sync_flex_trades` reports its own Drive backup, its re-validation and its
-    archive with "⚠" lines. The store's answer says only whether the store is current, so the
+    Core 2.2.0's `sync_flex_trades` reports its own Drive backup, its re-validation, its archive
+    and a stale or empty dataset with a "⚠". The store's answer says only whether the store is
+    current, so the
     text can lower the mark, never raise it (operator, 2026-12-02: "1 agree", to "any ⚠ in the
     tool's text turns the mark into ⚠").
     """

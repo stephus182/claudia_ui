@@ -1057,7 +1057,8 @@ async def _maybe_background_flex_sync(
             # ✅ only when the store now holds the newest statement that can exist — the rule
             # that decided to pull (`_flex_pull_decision`), asked again after the call — and
             # the tool's own text carries no ⚠ (core 2.2.0 reports its Drive backup, its
-            # validation and its archive that way). The text can lower the mark, never raise
+            # validation, its archive and a stale or empty dataset that way). The text can
+            # lower the mark, never raise
             # it: a refusal (core 2.2.0's rate limit) or a handler's failure ("Could not resolve
             # account ID…", an error) comes back as ordinary text too (operator 2026-12-02:
             # "show ✅/⚠", then "agree" to the text lowering it). An unreadable store is not
