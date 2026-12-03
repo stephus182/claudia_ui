@@ -64,8 +64,8 @@ documents under `docs/`.
   and `docs/gdrive-sync-reference.md` follow. Not yet seen live: the operator's live Drive
   test comes with the new setup.
 - **The startup Flex sync's System log line no longer puts a check mark beside whatever the
-  tool said.** `execute` returns text only, so a refusal (core 2.2.0's rate limit, a schema
-  refusal) or a handler's failure ("Flex Query not configured…") comes back as an ordinary
+  tool said.** `execute` returns text only, so a refusal (core 2.2.0's rate limit) or a
+  handler's failure ("Could not resolve account ID…", an error) comes back as an ordinary
   result, and the line read `✅ <that text>`. It is now `Startup Flex sync — <the tool's own
   text>`. The two tests that pinned the check mark expect the line exactly, and
   `docs/startup-flow.md` follows.

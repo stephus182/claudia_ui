@@ -1589,9 +1589,11 @@ async def test_a_sound_pull_stays_quiet():
     """No second message on the happy path — the sync's own line is the whole report.
 
     That line is the tool's text under a label naming the call, and no check mark: `execute`
-    returns text only, and a refusal (core 2.2.0's rate limit, a schema refusal) or a
-    handler's failure comes back the same way, so a ✅ would sit beside it (operator,
-    2026-12-02: the result, not a check mark that cannot be kept honestly).
+    returns text only, and a refusal (core 2.2.0's rate limit) or a handler's failure ("Could
+    not resolve account ID…", an error) comes back the same way, so a ✅ beside the text would
+    sit beside those too. The operator, 2026-12-02: "I prefer keeping the checkmark if we can,
+    otherwise result is fine". An honest one would need new code that reads the store after
+    the call, not the text; it is not built.
     """
     from claudia.flex_sync import DatasetValidity
     from claudia.panel_app import _maybe_background_flex_sync
