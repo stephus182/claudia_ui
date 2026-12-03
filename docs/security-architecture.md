@@ -523,9 +523,11 @@ oversight.
   the gated order writes and the session owner's writes (OWASP ASVS 5.0 16.3.3) each leave one
   redacted line in `~/.ibkr_core/audit.jsonl` (the core's `SECURITY.md` § Audit Record owns the
   format). ClaudIA neither moves the file nor names itself
-  (`audit.configure`, `audit.context`), so `client` and `agent` read `unknown`; and a click that
-  runs a tool, the chart's Load, carries the core's `actor: model`. ClaudIA's own record keeps the
-  two apart (`tool_record`, the `ui_button` stamp). Whether to name ClaudIA is the operator's call.
+  (`audit.configure`, `audit.context`), so `client` and `agent` read `unknown`. ClaudIA's own
+  tool calls — the chart's Load, the startup Flex sync and the coverage check, all through
+  `tool_record` — pass `actor: host`, and the model's carry `actor: model`; the core records the
+  label it is given and does not verify it. ClaudIA's own record keeps the two apart too
+  (`tool_record`, the `ui_button` stamp). Whether to name ClaudIA is the operator's call.
 - **The trust boundary is every process on this machine, not this user.** The Panel server
   binds loopback with an exact origin allowlist, which stops a hostile web page. It does not
   stop a local process: Bokeh session tokens are unsigned by default, an absent `Origin`
