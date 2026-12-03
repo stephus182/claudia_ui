@@ -524,14 +524,16 @@ IBKR nor `ibkr_core_mcp` discloses it: the fetch summary reads *"Fetched TSLA **
 from IBKR: 250 bars"*. Until 2026-08-03 the chart repeated the claim in its title.
 
 **Read again 2026-12-02:** `30m` is not a size IBKR offers — its table spells 30-minute bars
-`30min`, and `m` is a month (`1m`) — so every `30m` row above is IBKR's own answer to a size it
-did not know, never a 30-minute request made coarser. Core 2.2.0 refuses `30m` before any
-request (`client._bar_problem`), and the menu offers `1d` and `1h` only, held by
+`30min`, and `m` is a month (`1m`). The `30m` rows above are what IBKR chose to return for it:
+30-minute bars at `1m`, coarser at `3m` and `6m`, daily at `1y` and `2y`. They do not show how
+IBKR read `30m`. Core 2.2.0 refuses `30m` before any request (`client._bar_problem`), and the
+menu offers `1d` and `1h` only, held by
 `test_every_bar_the_menu_offers_is_a_size_the_core_accepts`. A paged load at `30min` has not
 been measured.
 
 `_infer_bar_label` ([`panel_chart.py`](../../claudia/panel_chart.py)) now derives the bar size
-from the frame's own **median** spacing and the pane titles what the data actually is:
+from the frame's own **median** spacing and the pane titles what the data actually is — here as
+on 2026-08-03, when the menu still offered `30m`:
 
 ```
 AAPL 1d (1y) — requested 30m

@@ -184,10 +184,12 @@ def _infer_bar_label(index: pd.DatetimeIndex) -> str:
     fetch summary and the chart title still said `30M`. Nothing disclosed it.
 
     Read again 2026-12-02: `30m` is not a size IBKR offers -- its table spells
-    30-minute bars `30min`, and `m` is a month (`1m`) -- so what was measured at
-    `30m` is IBKR's own answer to a size it did not know, never 30-minute bars made
-    coarser. Core 2.2.0 refuses `30m` before any request (`client._bar_problem`),
-    and the menu no longer offers it. The label stays for a measured spacing.
+    30-minute bars `30min`, and `m` is a month (`1m`). What came back for it on
+    2026-08-03 -- 30-minute bars at `1m`, a 2-hour and a 4-hour median at `3m` and
+    `6m`, daily bars at `1y` and `2y` -- was IBKR's choice; the measurement does not
+    show how IBKR read `30m`. Core 2.2.0 refuses `30m` before any request
+    (`client._bar_problem`), and the menu no longer offers it. The label stays for a
+    measured spacing.
 
     MEDIAN, not min: every `1h` request measured a 30-minute *minimum* gap (the
     half-hour bar at the RTH open) against a 60-minute median. A min-based rule

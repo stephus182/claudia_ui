@@ -699,9 +699,9 @@ def test_every_bar_the_menu_offers_is_a_size_the_core_accepts():
     """Asked of the core's own check, which runs before any request (`_bar_problem`, core 2.2.0).
 
     The menu offered `30m` until 2026-12-02. The core spells 30-minute bars `30min` — `m` is a
-    month in its step table — so `30m` never asked IBKR for 30-minute bars: under core 2.1.0 it
-    went out and IBKR answered with a size of its own (see `_infer_bar_label`); under 2.2.0 it
-    is refused before the request. A size added to the menu is held to the same check.
+    month in its step table — so `30m` is not a size IBKR offers: under core 2.1.0 it went out
+    and IBKR chose what came back (see `_infer_bar_label`); under 2.2.0 it is refused before the
+    request. A size added to the menu is held to the same check.
     """
     from ibkr_core_mcp.client import _bar_problem
 
