@@ -73,11 +73,9 @@ from claudia.execution_listener import (
     news_rule,
 )
 from claudia.flex_sync import (
-    dataset_fingerprint,
     newest_statement_day,
     pull_due,
     statement_through,
-    validate_dataset,
 )
 from claudia.gateway_warnings import warn_if_login_refused, warn_if_session_borrowed
 from claudia.gdrive_sync import GDriveSync, sign_in_instruction
@@ -1007,9 +1005,10 @@ async def _maybe_background_flex_sync(
 
     The decision (fast sqlite, threaded) is taken by `_flex_pull_decision` — passed in by a
     caller that already took it before sending the opening status (gap #77), or taken here
-    — and only the actual work — Flex API call, conditional Drive backup, re-validation — is
-    spawned as a background task. The rule (operator 2026-09-28: pull unless the store
-    holds the statement for the weekday before today) is documented on `_flex_pull_decision`.
+    — and only the actual work — the core's `sync_flex_trades`, which backs store.db up and
+    validates the dataset itself (core 2.2.0) — is spawned as a background task. The rule
+    (operator 2026-09-28: pull unless the store holds the statement for the weekday before
+    today) is documented on `_flex_pull_decision`.
 
     Until 2026-09-25 the decision was the core's `get_trade_date_coverage()["stale"]`, which
     accepts a store two trading days old (core register F19) and so pulled nothing all day
@@ -1023,8 +1022,11 @@ async def _maybe_background_flex_sync(
     dataset through `opening_status.build_trade_lines`, which runs whether or not a sync
     was due — this function returns early when Flex is unconfigured or IBKR is offline,
     so hanging validation off it would skip exactly the sessions where a stale or damaged
-    store matters most. It re-validates after a *successful* sync because a pull is the
-    one thing in a session that can change the answer.
+    store matters most. A pull is the one thing in a session that can change the answer, so
+    after a pull that changed the dataset it is checked twice, for two surfaces. The core's
+    sync validates it, and its text, the System log line, says so when it fails. `on_done`'s
+    rewrite of the opening line validates it again, for the chat and the model's context:
+    `validate_dataset_daily` re-runs the checks because the dataset's fingerprint moved.
     """
     cfg = toolkit.config
     if decision is None:
@@ -1033,19 +1035,23 @@ async def _maybe_background_flex_sync(
         return False
 
     async def _background_flex_sync() -> None:
-        """Run the Flex trade sync off the critical path, then back up store.db to Drive.
+        """Run the Flex trade sync off the critical path, and show its own text in the System log.
 
         Fire-and-forget: **never raises**. A sync failure falls back to reporting
         `check_flex_coverage` so the user learns what data is actually present rather than
         just that something broke.
 
-        The backup is **conditional on the data having moved** (2026-08-05). Flex is T+1,
-        so one pull per session is the entire refresh budget and an unchanged 53 MB file
-        costs 21 measured seconds to re-send for nothing. `dataset_fingerprint` decides;
-        an unreadable fingerprint uploads, because unknown is not "unchanged".
+        **The store.db Drive backup and the post-pull validation are the core's** (core
+        2.2.0, for every caller of `sync_flex_trades`). With a Drive folder configured, the
+        pull backs store.db up to Drive `account_data/` unless it provably changed nothing:
+        the core's fingerprint, taken before the pull writes, decides, and an unknown one
+        backs up. The handler then validates the dataset. With Drive configured, its text
+        says what became of the backup; it says so when the dataset fails validation. Until
+        this change ClaudIA did both again after the call. Measured 2026-12-02 against the
+        real core: a pull that changed the dataset uploaded store.db twice, and a failed
+        validation was shown twice.
         """
         try:
-            before = await asyncio.to_thread(dataset_fingerprint, cfg.sqlite_path)
             result, _ = await record_and_execute(
                 toolkit,
                 "sync_flex_trades",
@@ -1069,35 +1075,6 @@ async def _maybe_background_flex_sync(
                 f"{'✅' if sound else '⚠'} Startup Flex sync — {result}",
                 "info" if sound else "warning",
             )
-            after = await asyncio.to_thread(dataset_fingerprint, cfg.sqlite_path)
-            # Back up the updated store.db to Drive account_data/.
-            # upload_account_sqlite, not upload_account_file: store.db runs in WAL mode, so
-            # a raw byte read would miss commits still sitting in store.db-wal and could tear
-            # mid-checkpoint. Same consistent-snapshot guarantee GDriveSync.upload_db gives
-            # claudia.db.
-            changed = not (before is not None and after is not None and before == after)
-            if not changed:
-                log.info("store.db unchanged by this pull — Drive backup left as is")
-            else:
-                try:
-                    await asyncio.to_thread(
-                        toolkit._cache.upload_account_sqlite, cfg.sqlite_path, "store.db"
-                    )
-                    log.info("store.db backed up to Drive account_data/")
-                except Exception as backup_exc:
-                    log.warning("store.db Drive backup failed: %s", backup_exc)
-            # A backup is only worth having if what it holds is sound, and the dashboard's
-            # realised windows are computed from exactly these rows — so re-check after a
-            # pull, and say so on screen rather than only in a log nobody is reading.
-            validity = await asyncio.to_thread(validate_dataset, cfg.sqlite_path)
-            if not validity.ok:
-                log.error("Flex dataset validation FAILED after sync — %s", validity.summary)
-                syslog.say(
-                    f"⚠ Trade dataset failed validation after the sync — {validity.summary}. "
-                    f"The realised P&L figures on the dashboard are computed from these rows; "
-                    f"treat them as unverified until this is resolved.",
-                    "warning",
-                )
         except Exception as exc:
             log.warning("Background Flex sync failed: %s", exc)
             # Sync failed — still run integrity check so data status is known

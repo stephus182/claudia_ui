@@ -14,6 +14,36 @@ documents under `docs/`.
 
 ### Changed
 
+- **The `store.db` Drive backup and the dataset check after a pull are the core's (core
+  2.2.0).** ClaudIA backed `store.db` up to Drive `account_data/` after its own startup pull
+  only, so a pull the model started mid-session left Drive's copy a version behind. Core
+  2.2.0's `sync_flex_trades` makes the backup after any pull that changed the dataset, whoever
+  started it, and validates the dataset after the pull. Its text, which is the startup line,
+  says what became of the backup when a Drive folder is configured, and says so when the
+  dataset fails validation. ClaudIA's startup sync no longer does either itself. Run over core
+  2.2.0, each happened twice, once in the core and once in ClaudIA's own copy. Measured on
+  2026-12-02 against the real core, with a recording stand-in for Drive:
+  - a pull that changed the dataset uploaded `store.db` twice;
+  - a dataset that failed validation showed the warning twice in the System log.
+
+  The control, a pull that changed nothing, uploaded nothing.
+
+  ClaudIA's fingerprint comparison, its upload and its post-pull validation are removed from
+  `panel_app`. It no longer reaches into the core's private `_cache` for the upload; the chart
+  pane's reads of it are unchanged. A failed validation still reaches the opening line, the
+  model's context and the log, through the opening line's rewrite after the pull. Test,
+  watched failing first: the startup sync makes no call on the core's Drive cache and writes
+  one System log line, the tool's. Four tests of the removed code are retired. Each has a twin
+  in the core's suite:
+  - in `ibkr_core_mcp/tests/test_flex_query.py`: a pull that brings nothing new leaves the
+    backup alone; a statement that lands on a live placeholder is a change; an unknown
+    fingerprint backs up;
+  - in `ibkr_core_mcp/tests/claude_tools/test_flex.py`: the sync reports a dataset that fails
+    validation.
+
+  `docs/startup-flow.md`, `docs/trading-data-reference.md`, `docs/connectivity.md`'s Drive
+  table, the routing table in `docs/panel/ui-customisation-reference.md`, `CLAUDE.md` and the
+  docstrings follow.
 - **`ibkr_core_mcp` is installed from PyPI, not from a sibling checkout.** It is now a declared
   dependency — `ibkr-core-mcp>=2.0.1,<3` in `pyproject.toml` — resolved from
   [pypi.org/project/ibkr-core-mcp](https://pypi.org/project/ibkr-core-mcp/) (first release 2.0.1,

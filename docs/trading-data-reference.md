@@ -15,7 +15,9 @@ Flex never has today's trades. The live API fills that gap.
 2026-09-28, gap #79): **pull unless the store already holds the statement for the weekday
 before today (ET)** — `flex_sync.statement_through` (IBKR's own `toDate`, `MAX(stmt_to_date)`
 in `flex_change_in_nav`) against `flex_sync.pull_due`. IBKR offline or Flex unconfigured →
-skip, logged. After a pull, `store.db` is backed up to Drive `account_data/` if it changed.
+skip, logged. A pull that changed the dataset backs `store.db` up to Drive `account_data/`
+itself (core 2.2.0's `fetch_trades`, for every caller). Until 2.2.0, ClaudIA made that backup,
+after its startup pull only.
 The same rule feeds the model's trade context (`opening_status._pull_verdict_sentence`), so
 the prompt and the pull cannot disagree.
 

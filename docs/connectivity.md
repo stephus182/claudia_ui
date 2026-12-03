@@ -96,7 +96,7 @@ The checker auto-detects recovery on the next poll cycle.
 | `claudia.db` | local → Drive | Session stop |
 | `context.md` | Drive → memory | Every session start |
 | `principles.md` | Drive → memory | Every session start |
-| `store.db` | local → Drive `account_data/` | After each successful Flex sync |
+| `store.db` | local → Drive `account_data/` | After a Flex pull that changed it (the core's backup, since 2.2.0) |
 
 ---
 

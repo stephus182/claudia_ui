@@ -255,7 +255,14 @@ Sync is **skipped** when any of (operator rule 2026-09-28, gap #79):
    held or unreadable means pull. No clock and no staleness definition; the evidence is in
    `docs/flex-query-setup.md` § When a day's statement becomes available.
 
-On sync success: `store.db` is backed up to Drive `account_data/` when its fingerprint moved.
+The Drive backup and the post-pull validation are the core's own (core 2.2.0, for every caller
+of `sync_flex_trades`). The pull backs `store.db` up to Drive `account_data/` when it changed
+the dataset, and the tool validates the dataset after it. Its text, the System log line above,
+says what became of the backup when a Drive folder is configured, and says so when the dataset
+fails validation. ClaudIA adds neither.
+Until core 2.2.0, ClaudIA made the backup itself, after its startup pull only. After a pull
+that changed the dataset, the opening line's rewrite validates it again, for the chat and the
+model's context.
 
 **Then, whether the pull landed, failed or was skipped — new fills at start (gap #99, 2026-10-20).**
 `_maybe_background_flex_sync` returns whether it spawned a pull; `_after_flex_settled` runs at

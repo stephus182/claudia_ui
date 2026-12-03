@@ -1238,7 +1238,7 @@ def test_main_serves_with_locked_kwargs_and_uploads_on_exit(monkeypatch):
     mock_sync.upload_db.assert_called_once()
 
 
-# ── Task 5.7: background Flex sync decision + sync + store.db backup ──────────
+# ── Task 5.7: background Flex sync decision + sync (the store.db backup is the core's) ──
 
 
 async def _drain_flex_sync() -> None:
@@ -1342,31 +1342,43 @@ async def test_flex_sync_offline_skip_is_logged(caplog):
 
 @pytest.mark.real_flex_sync
 @pytest.mark.asyncio
-async def test_flex_sync_runs_and_backs_up_when_stale_and_never_attempted():
-    """Stale and never attempted triggers a sync, then a Drive backup of the store."""
+async def test_the_startup_sync_leaves_the_backup_and_the_validation_to_the_core():
+    """Core 2.2.0's `sync_flex_trades` backs store.db up to Drive when the pull changed the
+    dataset and validates the dataset after the pull; its own text reports a failed
+    validation, and the backup when Drive is configured. ClaudIA's startup sync runs it and
+    does neither again: no call on the core's Drive cache, and one System log line, the tool's.
+
+    Until this change it did both again. Measured 2026-12-02 against the real core with a
+    recording Drive: a pull that changed the dataset uploaded store.db twice, and a dataset
+    that failed validation showed the warning twice in the System log
+    (docs/plans/probes/2026-12-01-claudia-drive-sign-in-followup/probe/).
+    """
     from claudia.panel_app import _maybe_background_flex_sync
 
-    toolkit = _flex_toolkit(stale=True)
-    syslog = MagicMock()
-    # Pinned rather than left to the real fingerprint of the fixture's store path:
-    # that path not existing is what made this pass, which is a filesystem accident, not
-    # the behaviour under test. A pull that lands new trades is.
-    with patch(
-        "claudia.panel_app.dataset_fingerprint",
-        side_effect=[(1101, 1101, "2026-08-03"), (1110, 1110, "2026-08-04")],
-    ):
-        await _maybe_background_flex_sync(syslog, toolkit, ibkr_offline=False)
-        await _drain_flex_sync()
-    toolkit.execute.assert_called_once_with("sync_flex_trades", {}, actor="host")
-    # upload_account_sqlite, not upload_account_file: store.db runs in WAL mode, so a raw
-    # byte read would miss commits still in store.db-wal and could tear mid-checkpoint.
-    toolkit._cache.upload_account_sqlite.assert_called_once_with(
-        toolkit.config.sqlite_path, "store.db"
+    # The core's text after a pull that changed the dataset and left it failing, shortened.
+    reported = (
+        "Flex sync complete: 1 trades fetched for account U******.\n"
+        "store.db backed up to Drive account_data/.\n"
+        "⚠ Trade dataset failed validation after the sync — realised P&L identity (trades == "
+        "lots + wash sale): 12.34 vs 0.00 — off by 12.34. Realised P&L computed from these rows "
+        "is unverified until this is resolved."
     )
-    toolkit._cache.upload_account_file.assert_not_called()
-    sent = [c.args[0] for c in syslog.say.call_args_list]
-    # The stub's store path holds no statement, so the line is ⚠: the mark is the store's.
-    assert "⚠ Startup Flex sync — synced 3 trades" in sent
+    toolkit = _flex_toolkit(stale=True)
+    toolkit.execute.return_value = (reported, None)
+    syslog = MagicMock()
+    await _maybe_background_flex_sync(syslog, toolkit, ibkr_offline=False)
+    await _drain_flex_sync()
+
+    toolkit.execute.assert_called_once_with("sync_flex_trades", {}, actor="host")
+    said = [c.args for c in syslog.say.call_args_list]
+    # One comparison, so a red run shows both halves: the Drive calls and the lines. The
+    # stub's store path holds no statement, so the line is ⚠ whatever the text says. It
+    # cannot be read either, and that is what makes the removed code show itself here: an
+    # unknown fingerprint uploads, and an unreadable dataset fails validation.
+    assert (toolkit._cache.mock_calls, said) == (
+        [],
+        [(f"⚠ Startup Flex sync — {reported}", "warning")],
+    )
 
 
 @pytest.mark.real_flex_sync
@@ -1383,14 +1395,10 @@ async def test_the_startup_flex_sync_leaves_a_tool_row(monkeypatch):
 
     toolkit = _flex_toolkit(stale=True)
     store = MagicMock()
-    with patch(
-        "claudia.panel_app.dataset_fingerprint",
-        side_effect=[(1101, 1101, "2026-08-03"), (1110, 1110, "2026-08-04")],
-    ):
-        await _maybe_background_flex_sync(
-            MagicMock(), toolkit, ibkr_offline=False, store=store, session_id="s1"
-        )
-        await _drain_flex_sync()
+    await _maybe_background_flex_sync(
+        MagicMock(), toolkit, ibkr_offline=False, store=store, session_id="s1"
+    )
+    await _drain_flex_sync()
 
     # the tool itself still ran exactly as before
     toolkit.execute.assert_called_once_with("sync_flex_trades", {}, actor="host")
@@ -1495,95 +1503,6 @@ async def test_flex_sync_task_death_is_logged_by_done_callback(caplog):
     assert pa._background_tasks == set()  # discard still ran
 
 
-# ── 2026-08-05: the backup follows the data, and the data is checked ──────────
-#
-# Found in the live session: the 08-05 statement imported locally at 12:18Z while the
-# Drive copy still read 2026-08-04T17:47Z. The backup was correct code in the wrong
-# place. The rule the user set alongside the fix — Flex is T+1, one pull per session is
-# the whole budget — is why the upload is conditional rather than unconditional: 53 MB
-# takes 21s measured, and re-sending an unchanged file buys nothing.
-
-
-@pytest.mark.real_flex_sync
-@pytest.mark.asyncio
-async def test_no_upload_when_the_pull_changed_nothing():
-    """A pull that returns the same dataset must not spend 21s re-sending 53 MB."""
-    from claudia.panel_app import _maybe_background_flex_sync
-
-    toolkit = _flex_toolkit(stale=True)
-    syslog = MagicMock()
-    with patch("claudia.panel_app.dataset_fingerprint", return_value=(1110, 1110, "2026-08-04")):
-        await _maybe_background_flex_sync(syslog, toolkit, ibkr_offline=False)
-        await _drain_flex_sync()
-
-    toolkit.execute.assert_called_once_with("sync_flex_trades", {}, actor="host")
-    toolkit._cache.upload_account_sqlite.assert_not_called()
-
-
-@pytest.mark.real_flex_sync
-@pytest.mark.asyncio
-async def test_upload_when_the_merge_moves_the_source_mix_without_moving_the_count():
-    """The 2026-08-05 shape: 1,110 rows before and after, because the statement merged
-    onto nine live-captured rows via execution_key. Row count alone would have called
-    that 'unchanged' and skipped the backup — losing the settled statement figures."""
-    from claudia.panel_app import _maybe_background_flex_sync
-
-    toolkit = _flex_toolkit(stale=True)
-    with patch(
-        "claudia.panel_app.dataset_fingerprint",
-        side_effect=[(1110, 1101, "2026-08-03"), (1110, 1110, "2026-08-04")],
-    ):
-        await _maybe_background_flex_sync(MagicMock(), toolkit, ibkr_offline=False)
-        await _drain_flex_sync()
-
-    toolkit._cache.upload_account_sqlite.assert_called_once_with(
-        toolkit.config.sqlite_path, "store.db"
-    )
-
-
-@pytest.mark.real_flex_sync
-@pytest.mark.asyncio
-async def test_an_unreadable_fingerprint_uploads_rather_than_skips():
-    """Unknown is not 'unchanged'. If the fingerprint cannot be taken, the safe move is
-    to refresh the backup — a redundant upload costs seconds, a skipped one costs the
-    restore point."""
-    from claudia.panel_app import _maybe_background_flex_sync
-
-    toolkit = _flex_toolkit(stale=True)
-    with patch("claudia.panel_app.dataset_fingerprint", return_value=None):
-        await _maybe_background_flex_sync(MagicMock(), toolkit, ibkr_offline=False)
-        await _drain_flex_sync()
-
-    toolkit._cache.upload_account_sqlite.assert_called_once()
-
-
-@pytest.mark.real_flex_sync
-@pytest.mark.asyncio
-async def test_a_pull_that_breaks_the_dataset_is_reported_not_swallowed(caplog):
-    """The backup is only worth having if what it backs up is sound. A pull that leaves
-    the dataset failing validation has to say so — in the log AND on screen, because the
-    realised-P&L windows on the dashboard are computed from exactly these rows."""
-    from claudia.flex_sync import DatasetCheck, DatasetValidity
-    from claudia.panel_app import _maybe_background_flex_sync
-
-    toolkit = _flex_toolkit(stale=True)
-    syslog = MagicMock()
-    broken = DatasetValidity(
-        (DatasetCheck("execution_key is unique", False, "75 duplicated key(s)"),)
-    )
-    with (
-        patch("claudia.panel_app.dataset_fingerprint", return_value=None),
-        patch("claudia.panel_app.validate_dataset", return_value=broken),
-        caplog.at_level(logging.ERROR),
-    ):
-        await _maybe_background_flex_sync(syslog, toolkit, ibkr_offline=False)
-        await _drain_flex_sync()
-
-    sent = [str(c.args[0]) for c in syslog.say.call_args_list]
-    assert any("75 duplicated key(s)" in s for s in sent)
-    assert any("execution_key" in r.message for r in caplog.records)
-
-
 @pytest.mark.real_flex_sync
 @pytest.mark.asyncio
 async def test_a_sound_pull_stays_quiet():
@@ -1596,7 +1515,6 @@ async def test_a_sound_pull_stays_quiet():
     """
     from datetime import date
 
-    from claudia.flex_sync import DatasetValidity
     from claudia.panel_app import _maybe_background_flex_sync
 
     toolkit = _flex_toolkit(stale=True)
@@ -1609,8 +1527,6 @@ async def test_a_sound_pull_stays_quiet():
             "claudia.panel_app.statement_through",
             side_effect=[date(2026, 9, 24), date(2026, 9, 25)],
         ),
-        patch("claudia.panel_app.dataset_fingerprint", return_value=None),
-        patch("claudia.panel_app.validate_dataset", return_value=DatasetValidity((), empty=True)),
     ):
         await _maybe_background_flex_sync(syslog, toolkit, ibkr_offline=False)
         await _drain_flex_sync()
@@ -1630,7 +1546,6 @@ async def test_a_pull_that_leaves_the_store_behind_is_a_warning():
     """
     from datetime import date
 
-    from claudia.flex_sync import DatasetValidity
     from claudia.panel_app import _maybe_background_flex_sync
 
     refused = (
@@ -1644,8 +1559,6 @@ async def test_a_pull_that_leaves_the_store_behind_is_a_warning():
         patch("claudia.panel_app._now_utc", return_value=datetime(2026, 9, 28, 14, 44, tzinfo=UTC)),
         # Thursday's statement before the call and after it: still short of Friday's.
         patch("claudia.panel_app.statement_through", return_value=date(2026, 9, 24)),
-        patch("claudia.panel_app.dataset_fingerprint", return_value=None),
-        patch("claudia.panel_app.validate_dataset", return_value=DatasetValidity((), empty=True)),
     ):
         await _maybe_background_flex_sync(syslog, toolkit, ibkr_offline=False)
         await _drain_flex_sync()
@@ -1667,7 +1580,6 @@ async def test_a_warning_in_the_tools_own_text_lowers_the_mark():
     """
     from datetime import date
 
-    from claudia.flex_sync import DatasetValidity
     from claudia.panel_app import _maybe_background_flex_sync
 
     reported = (
@@ -1684,8 +1596,6 @@ async def test_a_warning_in_the_tools_own_text_lowers_the_mark():
             "claudia.panel_app.statement_through",
             side_effect=[date(2026, 9, 24), date(2026, 9, 25)],
         ),
-        patch("claudia.panel_app.dataset_fingerprint", return_value=None),
-        patch("claudia.panel_app.validate_dataset", return_value=DatasetValidity((), empty=True)),
     ):
         await _maybe_background_flex_sync(syslog, toolkit, ibkr_offline=False)
         await _drain_flex_sync()
@@ -4336,15 +4246,7 @@ async def test_an_empty_trades_table_triggers_the_first_ever_sync(caplog):
     from claudia.panel_app import _maybe_background_flex_sync
 
     toolkit = _flex_toolkit_empty_store()
-    # Pinned rather than left to the real fingerprint of the fixture's store path —
-    # that path not existing would be a filesystem accident standing in for behaviour.
-    with (
-        caplog.at_level(logging.INFO),
-        patch(
-            "claudia.panel_app.dataset_fingerprint",
-            side_effect=[(0, 0, None), (12, 12, "2026-09-22")],
-        ),
-    ):
+    with caplog.at_level(logging.INFO):
         await _maybe_background_flex_sync(MagicMock(), toolkit, ibkr_offline=False)
         await _drain_flex_sync()
 
@@ -4744,12 +4646,8 @@ async def test_the_sync_tells_its_caller_once_the_pull_has_landed():
         calls.append(None)
 
     toolkit = _flex_toolkit(stale=True)
-    with patch(
-        "claudia.panel_app.dataset_fingerprint",
-        side_effect=[(1377, 1377, "2026-09-25"), (1377, 1377, "2026-09-25")],
-    ):
-        await _maybe_background_flex_sync(MagicMock(), toolkit, ibkr_offline=False, on_done=on_done)
-        await _drain_flex_sync()
+    await _maybe_background_flex_sync(MagicMock(), toolkit, ibkr_offline=False, on_done=on_done)
+    await _drain_flex_sync()
     assert calls == [None]
 
 

@@ -1,5 +1,5 @@
 """Tests for claudia/flex_sync.py — session-start dataset validation and the
-Drive-backup decision.
+fingerprint that says whether the dataset changed.
 
 Two rules drive this module, both set by the user on 2026-08-05 after a live session
 found the Drive backup silently stale:
@@ -12,6 +12,9 @@ found the Drive backup silently stale:
    refresh budget, and re-uploading 53 MB that did not change is pure cost. So the
    upload is conditional on the data actually moving, which is what `dataset_fingerprint`
    decides.
+
+Since core 2.2.0 both rules hold inside the core's pull, for every caller, and ClaudIA no
+longer uploads. Here the fingerprint keys the day's validation verdict.
 
 The validation exists because the opening line has always *claimed* "integrity
 validated" without anything having checked. These tests pin the claim to real checks.
@@ -179,16 +182,16 @@ def test_summary_line_names_the_first_failure(good_db):
     assert "execution_key" in line
 
 
-# ── dataset_fingerprint — the "did this pull change anything" decision ─────────
+# ── dataset_fingerprint — "has the dataset changed?", the day's verdict's key ───
 
 
 def test_fingerprint_is_stable_when_nothing_changes(good_db):
-    """An unchanged dataset fingerprints identically — that is what skips the Drive re-upload."""
+    """An unchanged dataset fingerprints identically — that is what lets the day's verdict stand."""
     assert dataset_fingerprint(good_db) == dataset_fingerprint(good_db)
 
 
 def test_fingerprint_moves_when_a_trade_lands(good_db):
-    """A new trade moves the fingerprint, so the backup follows the data."""
+    """A new trade moves the fingerprint, so the day's verdict follows the data."""
     before = dataset_fingerprint(good_db)
     conn = sqlite3.connect(good_db)
     conn.execute("INSERT INTO flex_trade VALUES ('key-new', 'flex', -1.0, '2026-08-05')")
@@ -218,7 +221,7 @@ def test_fingerprint_moves_when_a_live_row_is_merged_into_flex(good_db):
 
 
 def test_fingerprint_of_a_missing_file_is_not_an_error(tmp_path):
-    """Used to gate an upload; it must never be the thing that breaks startup."""
+    """Read at every session start; it must never be the thing that breaks startup."""
     assert dataset_fingerprint(str(tmp_path / "nope.db")) is None
 
 

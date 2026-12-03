@@ -1,12 +1,12 @@
-"""Session-start Flex dataset validation, and the decision to refresh the Drive backup.
+"""Session-start Flex dataset validation.
 
 Pure SQLite — no network, no IBKR, no Panel. `panel_app` owns the orchestration and the
-chat surface; this module owns the two questions that orchestration has to answer:
+chat surface; this module answers two questions about the store:
 
 * **Is the dataset sound?** (`validate_dataset`) — run at every session start, whether or
   not a pull happened.
-* **Did this pull change anything?** (`dataset_fingerprint`) — the gate on a 53 MB Drive
-  upload.
+* **Has the dataset changed since the day's verdict?** (`dataset_fingerprint`) — what
+  `validate_dataset_daily` keys that verdict on.
 
 ## Why this module exists (2026-08-05 live session)
 
@@ -19,6 +19,12 @@ while the Drive copy still read 2026-08-04T17:47Z.
 The user's rule, and the reason the fix is a *decision* rather than an unconditional
 upload: Flex is T+1 data, so **one pull per session is the whole refresh budget**, and
 re-uploading 53 MB that did not change is cost with no benefit. Hence the fingerprint.
+
+Core 2.2.0 takes that decision inside the pull, for every caller. `fetch_trades` backs
+`store.db` up after a pull that changed the dataset, with its own copy of this module's
+`dataset_fingerprint` (carried by the core since 2.2.0), taken before the pull writes.
+ClaudIA's startup sync no longer uploads, and here the fingerprint keys the day's validation
+verdict only.
 
 ## Why validation runs even when no pull happens
 
@@ -211,9 +217,11 @@ def validate_dataset(sqlite_path: str | Path) -> DatasetValidity:
 def dataset_fingerprint(sqlite_path: str | Path) -> tuple[int, int, str | None] | None:
     """A cheap signature of the dataset: (rows, Flex-sourced rows, newest trade date).
 
-    Compared across a pull to decide whether the Drive backup needs refreshing. Returns
-    None when it cannot be taken — the caller treats that as "unknown", and unknown must
-    fall through to uploading rather than to skipping.
+    What `validate_dataset_daily` keys the day's verdict on: the verdict is reused only
+    while the fingerprint still matches. Returns None when it cannot be taken — the caller
+    treats that as "unknown", and unknown re-validates rather than reusing. Until core
+    2.2.0 it was also compared across ClaudIA's startup pull, to decide whether the Drive
+    backup needed refreshing; the core now takes that decision inside the pull.
 
     Flex-sourced rows are counted separately for a reason measured live on 2026-08-05:
     the statement merged onto nine existing live-captured rows via `execution_key`, so
