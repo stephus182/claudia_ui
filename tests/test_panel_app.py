@@ -1591,8 +1591,8 @@ async def test_a_sound_pull_stays_quiet():
 
     The line is the tool's text under a label naming the call, marked ✅ because the store now
     holds the newest statement that can exist: the rule that decided to pull, asked again after
-    the call (operator, 2026-12-02: "show ✅/⚠"). The mark is read from the store, never from
-    the text — a refusal or a handler's failure comes back as ordinary text too.
+    the call (operator, 2026-12-02: "show ✅/⚠"). The mark is the store's answer; the text can
+    only lower it, since a refusal or a handler's failure comes back as ordinary text too.
     """
     from datetime import date
 
@@ -1652,6 +1652,45 @@ async def test_a_pull_that_leaves_the_store_behind_is_a_warning():
 
     said = [c.args for c in syslog.say.call_args_list]
     assert said == [(f"⚠ Startup Flex sync — {refused}", "warning")]
+
+
+@pytest.mark.real_flex_sync
+@pytest.mark.asyncio
+async def test_a_warning_in_the_tools_own_text_lowers_the_mark():
+    """A current store with a ⚠ in the tool's own text is ⚠, never ✅ beside that ⚠.
+
+    Core 2.2.0's `sync_flex_trades` reports its own Drive backup, its re-validation and its
+    archive with "⚠" lines. The store's answer says only whether the store is current, so the
+    text can lower the mark, never raise it (operator, 2026-12-02: "1 agree", to "any ⚠ in the
+    tool's text turns the mark into ⚠").
+    """
+    from datetime import date
+
+    from claudia.flex_sync import DatasetValidity
+    from claudia.panel_app import _maybe_background_flex_sync
+
+    reported = (
+        "Flex sync complete: 3 trades fetched for account U******.\n"
+        "⚠ store.db Drive backup failed: the network was unreachable"
+    )
+    toolkit = _flex_toolkit(stale=True)
+    toolkit.execute.return_value = (reported, None)
+    syslog = MagicMock()
+    with (
+        patch("claudia.panel_app._now_utc", return_value=datetime(2026, 9, 28, 14, 44, tzinfo=UTC)),
+        # Thursday's before the pull (so it is due), Friday's after it: the store is current.
+        patch(
+            "claudia.panel_app.statement_through",
+            side_effect=[date(2026, 9, 24), date(2026, 9, 25)],
+        ),
+        patch("claudia.panel_app.dataset_fingerprint", return_value=None),
+        patch("claudia.panel_app.validate_dataset", return_value=DatasetValidity((), empty=True)),
+    ):
+        await _maybe_background_flex_sync(syslog, toolkit, ibkr_offline=False)
+        await _drain_flex_sync()
+
+    said = [c.args for c in syslog.say.call_args_list]
+    assert said == [(f"⚠ Startup Flex sync — {reported}", "warning")]
 
 
 @pytest.mark.real_flex_sync

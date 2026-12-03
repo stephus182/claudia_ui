@@ -238,9 +238,9 @@ pull is in flight; once it lands, `_refresh_opening_after_pull` rebuilds the lin
 fresh store read and **rewrites it in place** (the same chat message, no new line — the
 System log keeps the sync tool's own text as the event record, marked ✅ when the store then
 holds the statement for the weekday before today (ET) — rule 3 below, asked again after the
-call — and ⚠, at warning level, when it does not, an unreadable store included; never read
-from the tool's text, since a refusal or a failure comes back as ordinary text too) and
-re-stamps the model's trade context, whatever the pull brought — the rebuilt line names the
+call — and the tool's text carries no ⚠ of its own; ⚠, at warning level, otherwise, an
+unreadable store included. The text can lower the mark but never raise it, since a refusal or
+a failure comes back as ordinary text too) and re-stamps the model's trade context, whatever the pull brought — the rebuilt line names the
 statement held and when Flex was pulled, so it needs no separate note. Until 2026-09-26 the
 line and the model's context were stamped once, seconds before the pull landed, and stayed
 stale for the whole session — "1375 trades → 2026-09-24" over a store holding 1377 through

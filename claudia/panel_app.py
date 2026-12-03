@@ -1054,16 +1054,19 @@ async def _maybe_background_flex_sync(
                 session_id=session_id,
                 origin=STARTUP_ORIGIN,
             )
-            # ✅ only when the store now holds the newest statement that can exist: the rule
-            # that decided to pull (`_flex_pull_decision`), asked again after the call. Never
-            # read from the text — a refusal (core 2.2.0's rate limit) or a handler's failure
-            # ("Could not resolve account ID…", an error) comes back as ordinary text too
-            # (operator 2026-12-02: "show ✅/⚠"). An unreadable store is not current: ⚠.
+            # ✅ only when the store now holds the newest statement that can exist — the rule
+            # that decided to pull (`_flex_pull_decision`), asked again after the call — and
+            # the tool's own text carries no ⚠ (core 2.2.0 reports its Drive backup, its
+            # validation and its archive that way). The text can lower the mark, never raise
+            # it: a refusal (core 2.2.0's rate limit) or a handler's failure ("Could not resolve
+            # account ID…", an error) comes back as ordinary text too (operator 2026-12-02:
+            # "show ✅/⚠", then "agree" to the text lowering it). An unreadable store is not
+            # current: ⚠.
             held = await asyncio.to_thread(statement_through, cfg.sqlite_path)
-            current = not pull_due(_now_utc(), held)
+            sound = not pull_due(_now_utc(), held) and "⚠" not in result
             syslog.say(
-                f"{'✅' if current else '⚠'} Startup Flex sync — {result}",
-                "info" if current else "warning",
+                f"{'✅' if sound else '⚠'} Startup Flex sync — {result}",
+                "info" if sound else "warning",
             )
             after = await asyncio.to_thread(dataset_fingerprint, cfg.sqlite_path)
             # Back up the updated store.db to Drive account_data/.

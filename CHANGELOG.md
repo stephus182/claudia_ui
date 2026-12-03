@@ -80,11 +80,15 @@ documents under `docs/`.
   tool said.** `execute` returns text only, so a refusal (core 2.2.0's rate limit) or a
   handler's failure ("Could not resolve account ID…", an error) comes back as an ordinary
   result, and the line read `✅ <that text>`. The line is now `✅ Startup Flex sync — <the
-  tool's own text>` when the store holds, after the call, the newest statement that can exist
-  (the rule that decided to pull, asked again), and `⚠ …` at warning level otherwise, an
-  unreadable store included (operator, 2026-12-02: "show ✅/⚠"). Tests: the happy path, a
-  refusal that leaves the store behind, and a stub store that holds nothing;
-  `docs/startup-flow.md` follows.
+  tool's own text>` when two things hold. The store holds, after the call, the newest statement
+  that can exist (the rule that decided to pull, asked again). And the tool's text carries no ⚠
+  of its own: core 2.2.0 reports its Drive backup, its validation and its archive that way.
+  Otherwise the line is `⚠ …` at warning level, an unreadable store included. The text can
+  lower the mark, never raise it (operator, 2026-12-02: "show ✅/⚠", then "agree" to the text
+  lowering it). Tests: the happy path, a refusal that leaves the store behind, a ⚠ in the
+  tool's text over a current store, and a stub store that holds nothing.
+  `docs/startup-flow.md` and the routing table in `docs/panel/ui-customisation-reference.md`
+  follow.
 - **ClaudIA's own tool calls are recorded as the host's, not the model's** (core 2.2.0).
   `record_and_execute` — the seam behind the startup Flex sync, the coverage check and the
   chart's Load button — passes `actor="host"` to `ClaudeToolkit.execute`, whose audit record
