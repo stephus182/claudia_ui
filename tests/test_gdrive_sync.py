@@ -456,12 +456,17 @@ def test_the_sign_in_command_shown_reads_the_token_file_claudia_reads(
 
     The instruction is split as a shell splits it and handed to the core's own `main`, with
     only `load_or_refresh_credentials` replaced (it answers "usable"), so nothing is read,
-    refreshed or signed in. ClaudIA's side is `env_file.core_config()`, from which `panel_app`
-    builds `GDriveSync`; it runs after the command, because it exports the file's settings and
-    the command would then take them from the environment instead of the file. The folder's
-    name has a space, as an install path may, and neither setting is in the environment, as
-    in the operator's terminal (operator, 2026-12-02: "need to make a test to remove any
-    ambiguity").
+    refreshed or signed in. ClaudIA's side is a `GDriveSync` built from
+    `env_file.core_config()`, as `panel_app` builds it, with the same function replaced (it
+    answers "no token"). Both must ask for the same file under the same scope. ClaudIA's side
+    runs second, because `core_config()` exports the file's settings, and the command would
+    then take them from the environment instead of the file. The folder's name has a space, as
+    an install path may (operator, 2026-12-02: "need to make a test to remove any ambiguity").
+
+    What it covers: both settings in ClaudIA's `.env`, as absolute paths, and neither in the
+    environment. A value set in the environment wins over the file, for the command as for
+    ClaudIA, and a relative path is read from each process's own folder. One process cannot
+    check either, so `docs/connectivity.md` says both.
     """
     folder = tmp_path / "ClaudIA install"
     folder.mkdir()
@@ -483,8 +488,15 @@ def test_the_sign_in_command_shown_reads_the_token_file_claudia_reads(
     with patch.object(command, "load_or_refresh_credentials", usable):
         assert command.main(argv[3:]) == 0
 
+    no_token = MagicMock(return_value=None)
+    with (
+        patch("claudia.gdrive_sync.load_or_refresh_credentials", no_token),
+        pytest.raises(RuntimeError),
+    ):
+        GDriveSync(env_file.core_config())._get_service()
+
     assert usable.call_args.args[0] == token
-    assert env_file.core_config().gdrive_token_file == token
+    assert usable.call_args.args == no_token.call_args.args
 
 
 # ── G1: upload_db must upload a WAL-consistent snapshot ──────────────────────

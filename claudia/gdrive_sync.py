@@ -65,14 +65,16 @@ def sign_in_instruction() -> str:
 
     The command is the core's `SIGN_IN_COMMAND`, so the text cannot drift from it (operator,
     2026-12-02: "use the core def and keep it consistent"). `--env-file` makes it read
-    ClaudIA's `GDRIVE_*` settings whatever the install, as the core's consumers guide asks of a
-    host that keeps them in its own `.env`: without it the command looks for a `.env` upward
-    from the core's own folder, which reaches ClaudIA's only when the core is installed inside
-    ClaudIA's `.venv` — with the developer override it finds the core checkout's, or none, and
-    then uses `~/.ibkr_core/token.json`. The path is quoted for a POSIX shell, so a folder name
-    with a space pastes as one argument (a Windows port adds its own quoting), and read at call
-    time, so the suite's stand-in is the one a test sees. One text, for the token error in
-    `_get_service` and the Drive button's failure line (`panel_app`).
+    `GDRIVE_TOKEN_FILE` and `GDRIVE_CREDENTIALS_FILE` from ClaudIA's `.env` whatever the
+    install, as the core's consumers guide asks of a host that keeps them there; a value set in
+    the environment still wins, for the command as for ClaudIA. Without it the command looks
+    for a `.env` upward from the core's own folder, which reaches ClaudIA's only when the core
+    is installed inside ClaudIA's `.venv` — with the developer override it finds the core
+    checkout's, or none, and then uses `~/.ibkr_core/token.json`. The path is quoted for a
+    POSIX shell, so a folder name with a space pastes as one argument (a Windows port adds its
+    own quoting), and read at call time, so the suite's stand-in is the one a test sees. One
+    text, for the token error in `_get_service` and the Drive button's failure line
+    (`panel_app`).
     """
     return (
         "in a terminal with ClaudIA's .venv active, run "

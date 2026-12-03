@@ -42,7 +42,9 @@ install. Without it the command looks for a `.env` upward from the core's own fo
 reaches ClaudIA's only when the core is installed inside ClaudIA's `.venv`. The instruction is
 built on the core's `SIGN_IN_COMMAND`, with the path quoted for the shell, and
 `tests/test_gdrive_sync.py` runs the core's own `main` on it, split as a shell splits it, to
-check that it reads the token file `GDriveSync` reads (2026-12-02).
+check that it asks for the token file, and the scope, that `GDriveSync` asks for (2026-12-02;
+for settings held in `.env` as absolute paths and absent from the environment, which would
+win over the file for both).
 
 ## Drive folder layout
 

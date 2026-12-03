@@ -62,10 +62,16 @@ documents under `docs/`.
   --env-file <ClaudIA's .env>" — from one function, `gdrive_sync.sign_in_instruction()`, and
   the button's line ends "then click Drive". The command is the core's `SIGN_IN_COMMAND`, not a
   copy of its text, and the path is quoted for the shell (operator, 2026-12-02: "use the core
-  def and keep it consistent"). A test removes the ambiguity: it splits the instruction as a
-  shell does, runs the core's own `main` on it with only the token load replaced, and checks
-  that it reads the token file ClaudIA reads (`env_file.core_config()`). It failed first on a
-  folder name with a space, and on two mutants (no `--env-file`; the command spelled by hand).
+  def and keep it consistent"). A test checks the instruction against ClaudIA's own reading
+  ("need to make a test to remove any ambiguity"). It splits the instruction as a shell does
+  and runs the core's own `main` on it, then builds `GDriveSync` as `panel_app` does, with
+  only the token load replaced on each side. Both must ask for the same token file under the
+  same scope. It failed first on a folder name with a space, and on three mutants: no
+  `--env-file`; a command that differs from the core's (`ibkr_core_mcp.gdrive`); another
+  scope. It compares text, so a correct copy of the core's command would pass it. It covers
+  settings held in ClaudIA's `.env` as absolute paths and absent from the environment. A value
+  set in the environment wins over the file, for the command as for ClaudIA, and a relative
+  path is read from each process's own folder: `docs/connectivity.md` now says both.
   `SIGN_IN_COMMAND` joins the cross-repo contract's import list. The module's docstrings,
   `docs/connectivity.md` (with a row for a token file the core raises on, which signing in
   alone does not cure) and `docs/gdrive-sync-reference.md` follow. Not yet seen live: the
