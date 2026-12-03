@@ -74,8 +74,9 @@ documents under `docs/`.
   path is read from each process's own folder: `docs/connectivity.md` now says both.
   `SIGN_IN_COMMAND` joins the cross-repo contract's import list. The module's docstrings,
   `docs/connectivity.md` (with a row for a token file the core raises on, which signing in
-  alone does not cure) and `docs/gdrive-sync-reference.md` follow. Not yet seen live: the
-  operator's live Drive test comes with the new setup.
+  alone does not cure) and `docs/gdrive-sync-reference.md` follow. Seen live on 2026-12-02:
+  run as printed with ClaudIA's daily `.env`, the command found the token file that `.env`
+  names and reported it usable.
 - **The startup Flex sync's check mark is the store's answer, not a mark beside whatever the
   tool said.** `execute` returns text only, so a refusal (core 2.2.0's rate limit) or a
   handler's failure ("Could not resolve account ID…", an error) comes back as an ordinary
