@@ -3342,11 +3342,13 @@ async def test_drive_button_reconnects_the_sync_client_and_repolls(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_drive_button_reports_a_failed_reconnect_as_an_error(monkeypatch):
-    """A False from reconnect() is an error line in the log, not a green light.
+    """A False from reconnect() is a failure line in the log, not a green light.
 
     The line says how to sign in — the core's command with ClaudIA's `.env` (since core 2.2.0
     nothing signs in by itself) — and that a click on Drive connects after (operator,
-    2026-12-02: "drive failure in system logs / connection by clicking the button").
+    2026-12-02: "drive failure in system logs / connection by clicking the button"). The text
+    is what is checked: the System log keeps it in `entries`, and the level only in the line it
+    renders.
     """
     from claudia import env_file, panel_app
 

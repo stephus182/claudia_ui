@@ -83,7 +83,8 @@ goes red it means one of:
 | Cause | Fix |
 |---|---|
 | Network unreachable | Restore internet connectivity; checker auto-recovers |
-| No usable token — the file `GDRIVE_TOKEN_FILE` names is missing or unreadable, or its access was revoked | Sign in once, in a terminal with ClaudIA's `.venv` active: `python -m ibkr_core_mcp.gdrive_auth --env-file <ClaudIA's .env>` (core 2.2.0; it opens a browser and writes the token, mode 0600). Then click **Drive** under the chat. Nothing signs in by itself, and the Drive button's failure line names the same command |
+| No usable token — the file `GDRIVE_TOKEN_FILE` names is missing, empty, not JSON or missing a token's fields, or its access was revoked | Sign in once, in a terminal with ClaudIA's `.venv` active: `python -m ibkr_core_mcp.gdrive_auth --env-file <ClaudIA's .env>` (core 2.2.0; it opens a browser and writes the token, mode 0600). Then click **Drive** under the chat. Nothing signs in by itself, and the Drive button's failure line names the same command |
+| The token file cannot be opened, holds JSON that is not an object, or has an `expiry` that is not a string | Signing in alone does not cure it: for these the core raises instead of reporting no usable token (`gdrive_auth.load_or_refresh_credentials`), so the sign-in command stops with that error before it signs in. Fix the file's permissions or remove it, then sign in. The Drive button cannot tell this case apart and still names the sign-in command, which then shows the error |
 
 The checker auto-detects recovery on the next poll cycle.
 

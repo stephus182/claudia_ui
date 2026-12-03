@@ -61,7 +61,8 @@ documents under `docs/`.
   "in a terminal with ClaudIA's .venv active, run python -m ibkr_core_mcp.gdrive_auth
   --env-file <ClaudIA's .env>" — from one function, `gdrive_sync.sign_in_instruction()`, and
   the button's line ends "then click Drive". The module's docstrings, `docs/connectivity.md`
-  and `docs/gdrive-sync-reference.md` follow. Not yet seen live: the operator's live Drive
+  (with a row for a token file the core raises on, which signing in alone does not cure) and
+  `docs/gdrive-sync-reference.md` follow. Not yet seen live: the operator's live Drive
   test comes with the new setup.
 - **The startup Flex sync's System log line no longer puts a check mark beside whatever the
   tool said.** `execute` returns text only, so a refusal (core 2.2.0's rate limit) or a

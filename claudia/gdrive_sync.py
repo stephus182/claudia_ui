@@ -62,12 +62,14 @@ _STARTED = time.time()
 def sign_in_instruction() -> str:
     """How the operator signs in to Google Drive: the core's command, with ClaudIA's `.env`.
 
-    The command is the core's (`ibkr_core_mcp.gdrive_auth`, core 2.2.0), written here as text:
-    importing the core's `SIGN_IN_COMMAND` would fail the pinned-names contract while the
-    blocking CI lane installs 2.1.0. `--env-file` makes it read ClaudIA's `GDRIVE_*` settings;
-    without it the command finds another `.env` and signs in to another token file. The path is
-    read at call time, so the suite's stand-in is the one a test sees. One text, for the token
-    error in `_get_service` and the Drive button's failure line (`panel_app`).
+    The command is the core's (`ibkr_core_mcp.gdrive_auth`, which core 2.2.0 also exports as
+    `SIGN_IN_COMMAND`), written here as text. `--env-file` makes it read ClaudIA's `GDRIVE_*`
+    settings whatever the install: without it the command looks for a `.env` upward from the
+    core's own folder, which reaches ClaudIA's only when the core is installed inside ClaudIA's
+    `.venv` — with the developer override it finds the core checkout's, or none, and then uses
+    `~/.ibkr_core/token.json`. The path is read at call time, so the suite's stand-in is the one
+    a test sees. One text, for the token error in `_get_service` and the Drive button's failure
+    line (`panel_app`).
     """
     return (
         "in a terminal with ClaudIA's .venv active, run "

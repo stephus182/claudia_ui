@@ -37,7 +37,9 @@ logic to the shared `ibkr_core_mcp.gdrive_auth` module (see
 class signs in: with no usable token each raises, naming the core's sign-in command,
 `python -m ibkr_core_mcp.gdrive_auth`, which the operator runs once in a terminal (opening a
 browser) — `GDriveSync`'s message adds `--env-file` with ClaudIA's `.env`
-(`gdrive_sync.sign_in_instruction()`), without which the command signs in to another token file.
+(`gdrive_sync.sign_in_instruction()`), so the command reads ClaudIA's settings whatever the
+install. Without it the command looks for a `.env` upward from the core's own folder, which
+reaches ClaudIA's only when the core is installed inside ClaudIA's `.venv`.
 
 ## Drive folder layout
 

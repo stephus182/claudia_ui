@@ -433,7 +433,8 @@ def test_no_usable_token_names_the_sign_in_command_with_claudias_env(sync):
     Since core 2.2.0 nothing signs in by itself — `GDriveCache` no longer opens a browser — and
     the token is made by `python -m ibkr_core_mcp.gdrive_auth`, which reads `GDRIVE_TOKEN_FILE`
     and `GDRIVE_CREDENTIALS_FILE` from the `.env` its `--env-file` names. Without it the command
-    finds another `.env` and signs in to another token file.
+    looks for a `.env` upward from the core's own folder, which reaches ClaudIA's only when the
+    core is installed inside ClaudIA's `.venv`.
     """
     from claudia import env_file
 
