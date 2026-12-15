@@ -9,14 +9,13 @@ inventory behind it: `docs/panel/ui-customisation-reference.md` § System log an
 The body is terminal-style (user request 2026-09-04, "more like a terminal than a chat"):
 a scrolling `pn.Column` of one monospace `pn.pane.Str` per event, `HH:MM:SS  [LEVEL]  text`,
 newest at the bottom and scrolled into view. It replaced a `ChatFeed` of bubbles the same
-day. Each line is `panel_markdown.safe_text` — a `Str` pane whose text that helper escapes
-before Panel's own transport escape, so markup survives the client's single `html_decode` as
-characters. Tool results, IBKR strings and exception text land here verbatim, so that is a
-control and not a formality: until 2026-09-14 the pane took its object unescaped and this
-docstring's "every character escaped" described Panel's transport encoding, which the browser
-undoes (audit 2026-09-13, finding A-1). Toasts go through `safe_toast` for the same reason,
-with one escape rather than two, because notyf assigns the body with `innerHTML` and never
-decodes. The one sanctioned construction site for markup panes stays one.
+day. Each line is `panel_markdown.safe_text` — a `Str` pane, which escapes its text before the
+transport escape (Panel 1.9.6, the floor in `pyproject.toml`), so markup survives the client's
+single `html_decode` as characters. Tool results, IBKR strings and exception text land here
+verbatim, so that is a control and not a formality (audit 2026-09-13, finding A-1). Toasts go
+through `safe_toast` for the same reason, with one escape rather than two, because notyf
+assigns the body with `innerHTML` and never decodes. The one sanctioned construction site for
+markup panes stays one.
 
 Panel-only: no IBKR, no SQL, no `panel_app` import (same rule as the dashboard modules).
 """

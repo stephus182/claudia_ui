@@ -15,7 +15,7 @@ Companion docs in this folder:
 - [`ui-design-reference.md`](ui-design-reference.md) — styling, the shadow-DOM constraint, the
   restyle proposal. Anything visual belongs there.
 
-Versions described: **panel 1.9.3**, **param 2.4.1**, **bokeh 3.9.2**, Python 3.11.
+Versions described: **panel 1.9.6**, **param 2.4.1**, **bokeh 3.9.2**, Python 3.11.
 
 ---
 
@@ -26,7 +26,7 @@ Same convention as [`data-surfaces-reference.md`](data-surfaces-reference.md) §
 | Tag | Meaning |
 |---|---|
 | **[S]** | **Scraped** from the official Panel docs on **2026-08-01**; URLs in §14 |
-| **[P]** | **Probed** against the *installed* panel 1.9.3 in `.venv` — the source of truth for our runtime behavior |
+| **[P]** | **Probed** against the *installed* panel in `.venv` — the source of truth for our runtime behavior. Measured on 1.9.3; 57 checks across the five references were repeated on 1.9.6 on 2026-12-15 (`panel-reference.md` §11) |
 | **[C]** | **Code** in this repo, cited `file:line` |
 | **[?]** | **Unverified** — an open question or something needing a live check before it is relied on |
 

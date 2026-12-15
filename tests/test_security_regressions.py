@@ -997,9 +997,11 @@ def test_safe_text_neutralises_html(payload):
     Corrected 2026-09-14 (audit 2026-09-13, finding A-1). This test previously asserted
     `"&lt;img" in model.text` and passed — but that is exactly `_decodes_to_markup`, the
     signature of a *vulnerable* pane. `Str` carries the same bokeh `HTML` model as
-    `Markdown`, with `run_scripts=True`; its `_transform_object` escape is transport only,
-    and the client's single `html_decode` undoes it before `innerHTML`. One escape is not a
-    control, it is the wire format. The guard below proves a bare `Str` is vulnerable.
+    `Markdown`, with `run_scripts=True`, and the client's single `html_decode` undoes the
+    transport escape before `innerHTML`. One escape is not a control, it is the wire format.
+
+    Since 2026-12-15 the second escape is Panel's own (1.9.6, GHSA-fwj9-wv8q-h7x9), so this
+    test is also the one that fails on a Panel older than the floor in pyproject.toml.
     """
     from claudia.panel_markdown import safe_text
 
@@ -1007,17 +1009,23 @@ def test_safe_text_neutralises_html(payload):
     assert not _decodes_to_markup(text), f"safe_text left executable markup: {text!r}"
 
 
-def test_unsafe_str_pane_would_be_vulnerable():
-    """Guards the guard: a bare `pn.pane.Str` IS vulnerable, so the test above is meaningful.
+def test_a_failing_tool_steps_exception_is_not_markup():
+    """The text of an exception that ends a tool step must stay text (gap #125).
 
-    If Panel ever stops re-executing scripts in the `Str` pane's model, this fails and
-    `safe_text`'s escaping can be re-evaluated rather than silently becoming a no-op.
+    `escape_markup` covers the input and output we stream; the exception is written by
+    `ChatStep.__exit__` itself, so nothing of ours stands in front of it. Before Panel 1.9.6
+    it went unescaped into a Markdown pane and ran in the browser (measured 2026-12-15).
     """
     import panel as pn
 
-    text = _rendered_text(pn.pane.Str(f"Output: {_XSS_PAYLOAD}"))
-    assert _decodes_to_markup(text), (
-        "Panel's Str pane no longer passes raw markup — re-check safe_text's premise"
+    step = pn.chat.ChatStep()
+    with pytest.raises(RuntimeError), step:
+        raise RuntimeError(f"IBKR answered {_XSS_PAYLOAD}")
+
+    texts = [_rendered_text(pane) for pane in step.objects]
+    assert "IBKR answered" in "".join(texts), "the step no longer shows the error at all"
+    assert not any(_decodes_to_markup(text) for text in texts), (
+        f"a failed tool step left executable markup: {texts!r}"
     )
 
 

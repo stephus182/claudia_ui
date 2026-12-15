@@ -14,7 +14,7 @@ Two rules govern this doc:
    this document remains the styling *surface* and the long-form proposal.
 
 Companion: `panel-reference.md` (how the Panel layer works today).
-Versions described: **panel 1.9.3**, **bokeh 3.9.2**.
+Versions described: **panel 1.9.6**, **bokeh 3.9.2**.
 
 ---
 
@@ -323,7 +323,7 @@ Do not re-litigate these during a restyle:
 | `BooleanStatus` as a status dot | Shipped 2026-07, **retired 2026-09-03** — replaced by `Button(color=…)` as the light (`panel_action_bar.py`) |
 | `pn.Card(collapsed=True)` holding a read-only `ChatFeed` | Shipped 2026-09-03 (`panel_system_log.py`) |
 | `Button.color` / `disabled` / `loading` repainted from a periodic callback | Shipped 2026-09-03 (`panel_action_bar.ActionBar.repaint`) |
-| Terminal-style log: `pn.Column(scroll=True, view_latest=True, height=…)` of one `pn.pane.Str` per line | Shipped 2026-09-04 (`panel_system_log.py`). `Str` is Panel's literal-text pane (monospace `<pre>`, everything escaped) — the natural fit for log lines, and constructed only via `panel_markdown.safe_text` so the H-1 structural test keeps one sanctioned site. The lines carry `stylesheets=["pre { white-space: pre-wrap; margin: 0; }"]` so a long gateway detail wraps instead of clipping — `styles={"white-space": …}` was tried first and does nothing here: it lands on the pane's wrapper and the browser's own `pre { white-space: pre }` wins (measured 2026-09-04); the rule has to reach the `<pre>`, which only the component's shadow-scoped stylesheet does (§2). **First component stylesheet in the codebase.** Replaced a `ChatFeed` of bubbles after one day: avatar + name + padding per entry was chat, not log |
+| Terminal-style log: `pn.Column(scroll=True, view_latest=True, height=…)` of one `pn.pane.Str` per line | Shipped 2026-09-04 (`panel_system_log.py`). `Str` is Panel's literal-text pane (monospace `<pre>`; it escapes its text since 1.9.6, not before) — the natural fit for log lines, and constructed only via `panel_markdown.safe_text` so the H-1 structural test keeps one sanctioned site. The lines carry `stylesheets=["pre { white-space: pre-wrap; margin: 0; }"]` so a long gateway detail wraps instead of clipping — `styles={"white-space": …}` was tried first and does nothing here: it lands on the pane's wrapper and the browser's own `pre { white-space: pre }` wins (measured 2026-09-04); the rule has to reach the `<pre>`, which only the component's shadow-scoped stylesheet does (§2). **First component stylesheet in the codebase.** Replaced a `ChatFeed` of bubbles after one day: avatar + name + padding per entry was chat, not log |
 | `Button(color="light")` as a neutral button | **Rejected 2026-09-04** — `.bk-btn-light` is `border-color: transparent` in Bokeh's CSS, so it reads as text on a white page; `color="default"` is the bordered neutral. `button_style="outline"` exists as the other route (not used: the filled green/red are the light) |
 | `label=` / `color=` over `name=` / `button_type=` | Required — see `panel-reference.md` §6 |
 
@@ -367,7 +367,7 @@ neutral for flat? And color must not be the *only* signal (accessibility).
 
 ### 8.2 Label the status dots — CLOSED 2026-09-03
 
-*(Kept for the reasoning.)* `pn.indicators.BooleanStatus` on 1.9.3 exposes `name` and `label`
+*(Kept for the reasoning.)* `pn.indicators.BooleanStatus` (1.9.3, and 1.9.6) exposes `name` and `label`
 but **no `description` parameter** (verified against the installed package), so a hover
 tooltip was not available on the indicator itself. The user's answer was better than a label:
 the dots became **buttons**, whose text is the label, whose `color` is the light, and whose

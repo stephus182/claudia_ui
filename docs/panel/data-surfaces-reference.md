@@ -17,7 +17,7 @@ Companion docs in this folder:
 - [`ui-design-reference.md`](ui-design-reference.md) — styling surface, the shadow-DOM
   constraint, the restyle proposal. Anything visual belongs there, not here.
 
-Versions described: **panel 1.9.3**, **bokeh 3.9.2**, **pandas 3.0.5**, Python 3.11.
+Versions described: **panel 1.9.6**, **bokeh 3.9.2**, **pandas 3.0.5**, Python 3.11.
 
 ---
 
@@ -28,7 +28,7 @@ CLAUDE.md's "API Docs First" rule applies. Every claim below carries its evidenc
 | Tag | Meaning |
 |---|---|
 | **[S]** | **Scraped** from the official Panel docs on **2026-07-24**, and the Tabulator page again on **2026-10-08** (capture `.firecrawl/panel-tabulator/`, git-ignored); Tabulator's own grouping and localisation pages on **2026-11-06** (`.firecrawl/tabulator-6.4/`, git-ignored); URLs in §10 |
-| **[P]** | **Probed** against the *installed* panel 1.9.3 in `.venv` — the source of truth for our runtime behavior |
+| **[P]** | **Probed** against the *installed* panel in `.venv` — the source of truth for our runtime behavior. Measured on 1.9.3; 57 checks across the five references were repeated on 1.9.6 on 2026-12-15 (`panel-reference.md` §11) |
 | **[C]** | **Code** in this repo, cited `file:line` |
 | **[?]** | **Unverified** — a proposal, an open question, or something that needs a live check before it is relied on |
 
@@ -110,9 +110,9 @@ idea is not lost and so it is not confused with the display path.
 **Follow-up, independent of all three — CLOSED 2026-07-24:** `bokeh` is imported directly at
 [`panel_chart.py:36`](../../claudia/panel_chart.py#L36) but was declared nowhere in
 `pyproject.toml`, resolving only because Panel depends on it. Now declared as `bokeh>=3.8`
-([`pyproject.toml:12-23`](../../pyproject.toml#L12-L23)), with no upper bound here so panel
-remains the single place that caps it. **Floor raised 3.7 → 3.8 on 2026-07-31:** panel 1.9.3's
-metadata still says `bokeh<3.10,>=3.7.0`, but panel 1.9.0's release notes drop support for
+([`pyproject.toml`](../../pyproject.toml)), with no upper bound here so panel
+remains the single place that caps it. **Floor raised 3.7 → 3.8 on 2026-07-31:** panel's
+metadata (1.9.3, and still 1.9.6) says `bokeh<3.10,>=3.7.0`, but panel 1.9.0's release notes drop support for
 Bokeh 3.7, and `pn.config.reconnect` (§ below) needs ≥3.8 regardless. The same release-notes
 read added `pandas>=2.2` — another direct import of `panel_chart.py` that was declared nowhere.
 Full record: `panel-reference.md` §11 "Upstream release checkpoint".
@@ -121,7 +121,7 @@ Full record: `panel-reference.md` §11 "Upstream release checkpoint".
 
 ## 2. Component inventory
 
-Panel 1.9.3 ships 37 panes, 63 widgets, 15 layouts, 10 indicators, 9 templates and 6 chat
+Panel 1.9.3 (and 1.9.6, which adds and removes none) ships 37 panes, 63 widgets, 15 layouts, 10 indicators, 9 templates and 6 chat
 components **[S]**. Only the ones relevant to trading data surfaces are listed here.
 
 ### 2.1 Graphs
@@ -211,7 +211,7 @@ a `TableEditEvent` with `column`, `row`, `value`, `old` **[S]**, where `row` is 
 index into `value` **[S]**. Measured on 1.9.3 **[P]**: the browser sends two `table-edit` events
 per edit, `pre=True` then `pre=False`; the widget uses the `pre` one only for header-filter
 bookkeeping and runs the registered callbacks **once, on the post event**, after setting
-`event.old` from its own copy of the previous frame (`panel/widgets/tables.py:1495-1506`). A
+`event.old` from its own copy of the previous frame (`panel/widgets/tables.py:1497-1509`). A
 callback therefore sees the edit **after** the frame changed — staging means copying the row's
 previous values yourself before, or reading `event.old`.
 
@@ -219,7 +219,7 @@ previous values yourself before, or reading `event.old`.
 columns; a click arrives through `.on_click(cb)` with `event.column == name` and `event.row`
 **[S]**. `.on_click(cb, column='A')` limits a callback to one column **[S]**. Measured **[P]**: for
 a button column the widget leaves `event.value` unset (it fills `value` from the frame for data
-columns only, `tables.py:1488-1492`), so a button handler reads the row by `event.row`, never by
+columns only, `tables.py:1490-1494`), so a button handler reads the row by `event.row`, never by
 `event.value`.
 
 **Selection.** `selection` holds the selected rows' integer indexes, settable from Python;
@@ -275,9 +275,9 @@ Probe, renders and the two Tabulator pages: `docs/plans/probes/2026-11-06-orders
 **Static configuration.** `configuration={...}` passes options Panel does not expose straight to
 the Tabulator library — `clipboard`, `rowHeight`, `columnDefaults: {headerSort: False}` are the
 documented examples **[S]**. Measured on 1.9.3 **[P]**: it is a **constructor-only argument**,
-popped into `_configuration` (`tables.py:1395,1405`); there is no `configuration` attribute to
+popped into `_configuration` (`tables.py:1398,1407`); there is no `configuration` attribute to
 read or change afterwards, `selectable` is merged into it unless given, and `groups` and
-`configuration['columns']` are mutually exclusive (`tables.py:2229-2239`).
+`configuration['columns']` are mutually exclusive (`tables.py:2227-2236`).
 
 **Filtering.** `header_filters=True` turns on per-column header filters, declared with the same
 spec syntax as editors (or a dict per column) **[S]**; `add_filter(pn.bind(fn, ...))` adds a
@@ -368,7 +368,7 @@ So the surfaces in this doc that require an extension argument are:
 Three things to know before adding the call:
 
 1. **An unrecognized name does not raise** — it logs `'<name> extension not recognized and will
-   be skipped'` via `param.warning` (`panel/config.py:834`) **[P]**. A typo therefore produces a
+   be skipped'` via `param.warning` (`panel/config.py:842`) **[P]**. A typo therefore produces a
    silently non-functional component plus one extra warning in the test output. Assert on the
    loaded extensions rather than trusting the string.
 2. **The JS is served locally, not from a CDN.** Panel's resource mode is `'server'` and bundled
@@ -519,7 +519,7 @@ chart tab (§4.3) that distinction is a real choice, not a detail.
 | `pn.state.busy` / `pn.state.sync_busy(indicator)` | **[P]** | Global "server is working" signal; `sync_busy` drives a `BooleanIndicator`'s `value` with no manual `pn.bind` **[S]** |
 | `pn.state.cache` | **[P]** | Process-wide dict — see the §4.3 warning |
 | `pn.state.session_args` | **[P]** | Query args at session start |
-| `pn.config.reconnect` | **[P]** (default `False`) | **Automatic WebSocket reconnect** with exponential backoff at 1/2/4/8/16/32 s, or `"prompt"` for user-initiated. Requires panel ≥1.8 + bokeh ≥3.8 **[S]** — we are on 1.9.3/3.9.2 **[P]**, so it is available and currently off |
+| `pn.config.reconnect` | **[P]** (default `False`) | **Automatic WebSocket reconnect** with exponential backoff at 1/2/4/8/16/32 s, or `"prompt"` for user-initiated. Requires panel ≥1.8 + bokeh ≥3.8 **[S]** — we are on 1.9.6/3.9.2 **[P]**, so it is available and currently off |
 | `pn.config.defer_load` | **[P]** (default `False`) | Defers bound functions until after first render, so a slow surface does not delay the page **[S]** |
 
 `reconnect` needs `notifications=True` to show its messages **[S]**, and `pn.state.notifications`
@@ -627,7 +627,7 @@ Every item is scraped or probed, not inferred:
 
 | # | Gotcha | Tag |
 |---|---|---|
-| 1 | `pn.extension('typo')` warns and skips — it does not raise (`panel/config.py:834`) | **[P]** |
+| 1 | `pn.extension('typo')` warns and skips — it does not raise (`panel/config.py:842`) | **[P]** |
 | 2 | Extension JS is bundled and served locally; only non-bundled resources (e.g. font-awesome via `css_files`) hit a CDN | **[P]/[S]** |
 | 3 | `Tabulator.patch()` does not trigger a `value` update — `param.trigger('value')` manually | **[S]** |
 | 4 | `Tabulator.configuration` is **not responsive** — instantiation-time only | **[S]** |
@@ -657,9 +657,9 @@ Every item is scraped or probed, not inferred:
 | 28 | The summary's `grosspositionvalue`, the sum of the positions' `mktValue` and the allocation figure are **one quantity at three ages**, not three quantities: each replays the same value sequence later — allocation's values were held earlier by positions in 5 of 5 cases (median lag about 270 s), positions' by `grosspositionvalue` in 5 of 6 — on regular refreshes of about 180 s (summary), 300 s (positions) and 300 s offset about 285 s behind positions (allocation). Neither figure is wrong. **Never reconcile them arithmetically, and never show a positions total beside a summary total without an as-of.** The dashboard reads the ledger and positions only, and its reconciliation line names lag before error (`RECONCILE_TOLERANCE`). Measured after the close only (44 samples 30 s apart, from 16:00 ET, by containment rather than by eye); regular-hours periods are unmeasured | **[P]** live 2026-08-13 (Known Gaps #29) |
 | 29 | `Tabulator.patch(...)` does **not** trigger the `value` parameter — call `widget.param.trigger('value')` yourself if watchers must run | **[S]** |
 | 30 | `Tabulator.theme` is page-global: "changing the theme on one table will affect all tables on the page" — set it once on the class, never per table | **[S]** |
-| 31 | `configuration=` is a **constructor-only** argument on 1.9.3, stored as `_configuration`; there is no `configuration` attribute to read or set afterwards (`tables.py:1395,1405`) | **[P]** |
-| 32 | A click on a `buttons` column leaves `event.value` unset — the widget fills `value` from the frame for data columns only (`tables.py:1488-1492`); read the row by `event.row` | **[P]** |
-| 33 | `on_edit` callbacks run **once per edit, after** the frame changed (the browser's `pre` event is consumed internally); `event.old` is the previous cell value from the widget's own copy (`tables.py:1495-1506`) | **[P]** |
+| 31 | `configuration=` is a **constructor-only** argument on 1.9.3, stored as `_configuration`; there is no `configuration` attribute to read or set afterwards (`tables.py:1398,1407`) | **[P]** |
+| 32 | A click on a `buttons` column leaves `event.value` unset — the widget fills `value` from the frame for data columns only (`tables.py:1490-1494`); read the row by `event.row` | **[P]** |
+| 33 | `on_edit` callbacks run **once per edit, after** the frame changed (the browser's `pre` event is consumed internally); `event.old` is the previous cell value from the widget's own copy (`tables.py:1497-1509`) | **[P]** |
 | 34 | A `groupby` band reads `<column name>: <value> (N items)` — the prefix is Panel's (`tabulator.ts`, the `groupBy` getter), so the grouping column's NAME is user-facing text; hide the column with `hidden_columns` | **[P]** |
 | 35 | The band's count words come from Tabulator's language table: `configuration={"locale": "en", "langs": {"en": {"groups": {"item": …, "items": …}}}}` — JSON, no JavaScript | **[S]** + **[P]** |
 | 36 | A band's value is inserted as **HTML** (markup in a group value was rendered); cells are text. `html.escape` any group value built from outside strings | **[P]** |
