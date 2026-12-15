@@ -25,18 +25,20 @@ pn.serve(
     port=_PANEL_PORT,
     show=False,
     title="ClaudIA",
-    websocket_origin=[f"localhost:{_PANEL_PORT}", f"127.0.0.1:{_PANEL_PORT}"],
+    address="127.0.0.1",
+    websocket_origin=_WEBSOCKET_ORIGINS,
 )
 ```
-— [`panel_app.py:980-988`](../../claudia/panel_app.py#L980-L988)
+— [`main`](../../claudia/panel_app.py)
 
 | Detail | Value | Why it matters |
 |---|---|---|
-| Port | `CLAUDIA_PANEL_PORT`, default `8001` ([`:62`](../../claudia/panel_app.py#L62)) | |
+| Port | `CLAUDIA_PANEL_PORT`, default `8001` (`_PANEL_PORT`) | |
+| `address` | `127.0.0.1`, loopback only | **The boundary.** Without it Panel binds every interface and ClaudIA, which has no login, is reachable from the local network (found live 2026-07-25, finding H-3). `websocket_origin` does not replace it: it checks only the WebSocket upgrade, not the page request |
 | `pn.serve` target | a **callable**, not an object — invoked once per browser session | Module-level singletons stay process-wide; per-session state is built inside the factory |
 | `websocket_origin` | **both** `localhost:<port>` and `127.0.0.1:<port>` | Panel's default allowlist is `localhost:<port>` only; reaching the app via `127.0.0.1` without this returns a **403 websocket refusal** (probe-verified) |
-| SIGTERM | translated to SIGINT at [`:978`](../../claudia/panel_app.py#L978) | Panel installs its own SIGINT handler *inside* `pn.serve`; translating routes launchd/scripts through the same `io_loop.stop()` → serve-returns path |
-| Shutdown | final `upload_db` in the `finally` at [`:989-996`](../../claudia/panel_app.py#L989-L996) | The loop is stopped by then, so a synchronous blocking upload is safe ("V5 contract") |
+| SIGTERM | translated to SIGINT in `main` | Panel installs its own SIGINT handler *inside* `pn.serve`; translating routes launchd/scripts through the same `io_loop.stop()` → serve-returns path |
+| Shutdown | final `upload_db` in `main`'s `finally` | The loop is stopped by then, so a synchronous blocking upload is safe ("V5 contract") |
 
 Run with `python -m claudia.panel_app` (or `./start-claudia.sh`, which also starts the IBKR
 gateway). Serving behavior was verified by `docs/probes/pnserve_probe.py`.
@@ -47,20 +49,22 @@ gateway). Serving behavior was verified by `docs/probes/pnserve_probe.py`.
 
 ## 2. Module map
 
-| Module | Lines | Responsibility |
-|---|---|---|
-| [`claudia/panel_app.py`](../../claudia/panel_app.py) | 1000 | `pn.serve` entry, session lifecycle, the reconnect coroutines behind the action bar, screenshot upload, layout root |
-| [`claudia/panel_system_log.py`](../../claudia/panel_system_log.py) | 80 | System log: collapsed `pn.Card` + read-only `ChatFeed`; `say(text, level)` (2026-09-03) |
-| [`claudia/panel_action_bar.py`](../../claudia/panel_action_bar.py) | 130 | Action bar: IBKR / TradingView / Drive reconnect buttons lit by `ConnectivityChecker`, + End Session (2026-09-03) |
-| [`claudia/panel_sink.py`](../../claudia/panel_sink.py) | 132 | `PanelMessageSink` — agent output → `ChatInterface` |
-| [`claudia/panel_order_flow.py`](../../claudia/panel_order_flow.py) | 165 | Order/cancel/modify proposals → buttons → `order_flow.py` cores |
-| [`claudia/panel_chart.py`](../../claudia/panel_chart.py) | 259 | External HoloViews candlestick pane |
-| [`claudia/panel_pinescript.py`](../../claudia/panel_pinescript.py) | 152 | ` ```pine ` copy/inject buttons |
-| [`claudia/message_sink.py`](../../claudia/message_sink.py) | 43 | The UI-decoupling protocol — **zero Panel imports** |
+| Module | Responsibility |
+|---|---|
+| [`claudia/panel_app.py`](../../claudia/panel_app.py) | `pn.serve` entry, session lifecycle, the reconnect coroutines behind the action bar, screenshot upload, layout root |
+| [`claudia/panel_system_log.py`](../../claudia/panel_system_log.py) | System log: collapsed `pn.Card` + read-only `ChatFeed`; `say(text, level)` (2026-09-03) |
+| [`claudia/panel_action_bar.py`](../../claudia/panel_action_bar.py) | Action bar: IBKR / TradingView / Drive reconnect buttons lit by `ConnectivityChecker`, + End Session (2026-09-03) |
+| [`claudia/panel_sink.py`](../../claudia/panel_sink.py) | `PanelMessageSink` — agent output → `ChatInterface` |
+| [`claudia/panel_order_flow.py`](../../claudia/panel_order_flow.py) | Order/cancel/modify proposals → buttons → `order_flow.py` cores |
+| [`claudia/panel_chart.py`](../../claudia/panel_chart.py) | External HoloViews candlestick pane |
+| [`claudia/panel_pinescript.py`](../../claudia/panel_pinescript.py) | ` ```pine ` copy/inject buttons |
+| [`claudia/panel_dashboard.py`](../../claudia/panel_dashboard.py) | Live dashboard: KPI strip and the tabs Chart · Positions · Orders · Fills · P&L; renders a `DashboardSnapshot`, no IBKR and no SQL |
+| [`claudia/panel_markdown.py`](../../claudia/panel_markdown.py) | The one place markup panes are built: `safe_markdown`, `safe_text`, `safe_toast`, `escape_markup` |
+| [`claudia/panel_theme.py`](../../claudia/panel_theme.py) | Session theme, user label, ClaudIA's avatar |
+| [`claudia/message_sink.py`](../../claudia/message_sink.py) | The UI-decoupling protocol — **zero Panel imports** |
 
-`claudia/agent.py` imports **no Panel symbol at all**; see §5. Only the `panel_chart.py` row
-above was re-measured 2026-08-03 (`wc -l`), for this branch's own change; the other line
-counts were not re-verified and may also have drifted.
+`claudia/agent.py` imports **no Panel symbol at all**; see §5. Nor do `dashboard_data.py` and
+`dashboard_poller.py`, which the dashboard reads.
 
 ---
 
@@ -70,26 +74,24 @@ Three layers, each with a contract that was verified rather than assumed.
 
 ### 3.1 Per-session factory
 
-`pn.serve` calls [`_build_session_root()`](../../claudia/panel_app.py#L923) once per browser
-session, which calls [`_build_chat_app()`](../../claudia/panel_app.py#L580). Only the chat
+`pn.serve` calls [`_build_session_root()`](../../claudia/panel_app.py) once per browser
+session, which calls [`_build_chat_app()`](../../claudia/panel_app.py). Only the chat
 surface is built synchronously — everything heavy (GDrive download, `ConversationStore`,
-`ContextLoader`, the agent) runs in a background `_init_session()` task
-([`:748-911`](../../claudia/panel_app.py#L748-L911)).
+`ContextLoader`, the agent) runs in a background `_init_session()` task.
 
 ### 3.2 Input gating
 
-`_init_done = asyncio.Event()` ([`:606`](../../claudia/panel_app.py#L606)). The chat callback
-`_on_user_input` does `await _init_done.wait()` first
-([`:639`](../../claudia/panel_app.py#L639)), so a message typed during startup **waits for
+`_init_done = asyncio.Event()`, in [`_build_chat_app`](../../claudia/panel_app.py). The chat callback
+`_on_user_input` does `await _init_done.wait()` first, so a message typed during startup **waits for
 init instead of racing it or erroring**. The event is set in `_init_session`'s `finally`.
 
 ### 3.3 Session destroy — the "V4 contract"
 
-`pn.state.on_session_destroyed(_on_session_destroyed)` is registered at
-[`:636`](../../claudia/panel_app.py#L636), deliberately **before** the callback wiring and the
+`pn.state.on_session_destroyed(_on_session_destroyed)` is registered in
+[`_build_chat_app`](../../claudia/panel_app.py), deliberately **before** the callback wiring and the
 init task, so even a session whose init later fails still gets cleaned up.
 
-The hook ([`:608-631`](../../claudia/panel_app.py#L608-L631)) must respect all four verified
+The hook must respect all four verified
 properties:
 
 1. **Sync only** — Panel does not await it.
@@ -102,7 +104,7 @@ Verified by `docs/probes/probe_d7_server_fixed.py`.
 
 ### 3.4 Task reference-keeping
 
-`_cleanup_tasks` / `_background_tasks` ([`:81`, `:85`](../../claudia/panel_app.py#L81-L85))
+`_cleanup_tasks` / `_background_tasks` ([`panel_app.py`](../../claudia/panel_app.py))
 and `_session["init_task"]` hold strong references, because the event loop only weak-refs
 tasks (ruff RUF006). Dropping the reference can garbage-collect a live cleanup mid-flight.
 
@@ -113,12 +115,12 @@ The GDrive DB download **must** complete before `ConversationStore` first opens 
 without the lock, session B could see `_gdrive_sync` already set, skip the wait, and open
 sqlite on the file the download thread is about to atomically replace — B would hold the
 **unlinked inode and silently lose its writes**. The lock serializes
-check + download + first-store-open. Full rationale at
-[`:751-761`](../../claudia/panel_app.py#L751-L761).
+check + download + first-store-open. Full rationale in
+[`_init_session`](../../claudia/panel_app.py) and at `_init_lock`.
 
 ### 3.6 Cleanup
 
-[`_run_session_cleanup`](../../claudia/panel_app.py#L535) stops the doc watcher, closes the
+[`_run_session_cleanup`](../../claudia/panel_app.py) stops the doc watcher, closes the
 session in the store, generates the session report and uploads `claudia.db` — the last two via
 `asyncio.to_thread` — and returns a one-line status string. **No UI calls** (it serves the
 destroy path as well as the End Session button).
@@ -128,7 +130,7 @@ destroy path as well as the End Session button).
 ## 4. Layout tree
 
 The complete UI structure, verbatim from
-[`_build_session_root`](../../claudia/panel_app.py#L950-L957):
+[`_build_session_root`](../../claudia/panel_app.py):
 
 ```
 pn.Column(                                   sizing_mode="stretch_both"
@@ -147,8 +149,7 @@ pn.Column(                                   sizing_mode="stretch_both"
 dashboard of 2026-08-04 and the 2026-09-03 restructure; the two dated notes are what changed.)*
 
 **There is no template, no sidebar, no header, and no modal.** Split ratio and
-side-by-side-vs-tabs are explicitly deferred restyle decisions
-([`:946-949`](../../claudia/panel_app.py#L946-L949)). See `ui-design-reference.md`.
+side-by-side-vs-tabs are explicitly deferred restyle decisions. See `ui-design-reference.md`.
 
 ---
 
@@ -168,22 +169,21 @@ with **zero Panel imports**, defining `ToolStepHandle` (mutable `input`/`output`
 carries the text rather than implying it, because it now covers every `stop_reason` that
 ends a turn early, not just the output cap (gap #16).
 
-`claudia/agent.py` imports it **only under `TYPE_CHECKING`** (`agent.py:43`), takes it as a
-constructor parameter, and touches it at eight call sites (`grep -c 'self\._sink\.' claudia/agent.py`, measured 2026-09-14):
-`agent.py:714, 756, 798, 803, 805, 807`. Swapping UI frameworks means writing one new sink.
+`claudia/agent.py` imports it **only under `TYPE_CHECKING`**, takes it as a
+constructor parameter, and touches it at eight call sites (`grep -c 'self\._sink\.' claudia/agent.py`, measured 2026-09-14, the same
+2026-12-15). Swapping UI frameworks means writing one new sink.
 
-[`PanelMessageSink`](../../claudia/panel_sink.py#L77) **duck-types** the protocol (no explicit
+[`PanelMessageSink`](../../claudia/panel_sink.py) **duck-types** the protocol (no explicit
 inheritance). Notable behavior:
 
 - `send_message` sends as `user="ClaudIA"`, then auto-detects ` ```pine ` blocks and renders
-  Copy/Inject buttons ([`:94-102`](../../claudia/panel_sink.py#L94-L102)). Detection lives in
+  Copy/Inject buttons. Detection lives in
   the **sink** path specifically so `agent.py` stays untouched.
 - `tool_step` constructs a real `pn.chat.ChatStep` — Panel's equivalent of Chainlit's
-  `cl.Step` — and sends it as a chat message ([`:104-112`](../../claudia/panel_sink.py#L104-L112)).
-- [`_PanelToolStepHandle`](../../claudia/panel_sink.py#L21) translates protocol
+  `cl.Step` — and sends it as a chat message.
+- [`_PanelToolStepHandle`](../../claudia/panel_sink.py) translates protocol
   attribute-sets into `ChatStep.stream()` calls. Consecutive string `.stream()` calls
-  concatenate with no separator, so it supplies its own `"\n\n"`
-  ([`:59-62`](../../claudia/panel_sink.py#L59-L62)).
+  concatenate with no separator, so it supplies its own `"\n\n"`.
 - It **deliberately leaves `failed_title` unset** — setting it suppresses the error text
   `ChatStep` adds on its own, because `__exit__` adds it only when `failed_title` is `None`.
   Leaving it unset yields a correct auto-title *and* the real error text. **Since Panel 1.9.6
@@ -191,11 +191,11 @@ inheritance). Notable behavior:
   the last Markdown pane, so markup in an exception ran in the browser (measured 2026-12-15).
   Held by `test_a_failing_tool_steps_exception_is_not_markup`.
 - The three proposal methods use **deferred imports** of `claudia.panel_order_flow` to avoid a
-  `panel_app ↔ panel_sink` import cycle ([`:122-132`](../../claudia/panel_sink.py#L122-L132)).
+  `panel_app ↔ panel_sink` import cycle.
 
 Wiring: `panel_app.py` constructs the sink with `tv_bridge_getter=lambda: _tv_bridge`, which
 reads the live module global **at click time**, so a TradingView instance launched *after* a
-` ```pine ` message rendered is still picked up ([`panel_sink.py:90-92`](../../claudia/panel_sink.py#L90-L92)).
+` ```pine ` message rendered is still picked up ([`PanelMessageSink.__init__`](../../claudia/panel_sink.py)).
 
 ---
 
@@ -214,16 +214,15 @@ Three details from the 1.9.0 release notes + a 2026-07-31 probe of the installed
 target — *"deprecated and will be removed in version 2.0"*; and it fires **only for
 constructor keywords**. `pn.widgets.Button(name="x")` warns, `btn.name = "x"` after
 construction is silent, so the warning gate cannot catch the assignment form.
-[`panel_app.py:286-288`](../../claudia/panel_app.py#L286-L288),
-[`panel_chart.py:119-120`](../../claudia/panel_chart.py#L119-L120)
+In use: [`panel_action_bar.py`](../../claudia/panel_action_bar.py), [`build_chart_pane`](../../claudia/panel_chart.py)
 
 ### Disable-first async click handlers
 Every button disables **before** the `await`, not in a `finally`. Re-enabling differs by risk:
 
 | Module | Re-enables on failure? | Why |
 |---|---|---|
-| `panel_order_flow.py` | **No** | Safety-critical — one live order. [`:56-60`](../../claudia/panel_order_flow.py#L56-L60) |
-| `panel_pinescript.py` | **Yes** | Inject is idempotent (it just sets editor source); the commonest failure is "TV not launched yet", recoverable on the same button. [`:112-116`](../../claudia/panel_pinescript.py#L112-L116) |
+| `panel_order_flow.py` | **No** | Safety-critical — one live order. [`render_order_proposal`](../../claudia/panel_order_flow.py) |
+| `panel_pinescript.py` | **Yes** | Inject is idempotent (it just sets editor source); the commonest failure is "TV not launched yet", recoverable on the same button. [`_render_pine_block`](../../claudia/panel_pinescript.py) |
 
 ### Periodic callbacks: `start=False` + `onload`
 ```python
@@ -235,12 +234,12 @@ held `SessionCallbackAdded` event is then replayed at unhold on top of the sessi
 — a double delivery raising a per-session bokeh `ValueError: A callback of the same type has
 already been added with this ID`. Deferring the start to `onload` delivers it exactly once and
 still registers in `pn.state._periodic[curdoc]`, preserving session auto-cleanup.
-[`panel_app.py:937-945`](../../claudia/panel_app.py#L937-L945)
+[`_build_session_root`](../../claudia/panel_app.py)
 
 ### Thread → session delivery
 The watchdog doc-change alert fires in a plain OS thread. The verified bridge is
-`loop.call_soon_threadsafe(partial(chat.send, ...))`, guarded by `except RuntimeError` for a
-closed loop. [`panel_app.py:804-816`](../../claudia/panel_app.py#L804-L816); probe
+`loop.call_soon_threadsafe(partial(syslog.say, ...))`, guarded by `except RuntimeError` for a
+closed loop. [`_on_doc_change`](../../claudia/panel_app.py); probe
 `docs/probes/d4_probe.py`.
 
 ### File upload: standalone `FileInput`, not `ChatInterface(widgets=[...])`
@@ -252,10 +251,10 @@ only; the watcher re-checks the mime type server-side. Metadata is snapshotted a
 *before* the init await, so a second upload can't cross-wire its mime type onto the first one's
 bytes. Resetting needs **both** `file_input.clear()` (client) and
 `param.update(value=None, mime_type=None, filename=None)` (server).
-[`panel_app.py:665-746`](../../claudia/panel_app.py#L665-L746)
+[`_on_file_upload`](../../claudia/panel_app.py)
 
 The widget is handed to the layout root via a plain attribute `chat._claudia_file_input`, read
-back through the typed accessor [`_screenshot_file_input`](../../claudia/panel_app.py#L915) so
+back through the typed accessor [`_screenshot_file_input`](../../claudia/panel_app.py) so
 the single `type: ignore` lives in one place.
 
 ### `js_on_click` args are injection-safe
@@ -264,7 +263,7 @@ copy_btn.js_on_click(args={"code": code}, code="navigator.clipboard.writeText(co
 ```
 Bokeh serializes `code` into a JS variable of the same name — it is **not** concatenated into
 the JS string, so arbitrary PineScript source cannot break out.
-[`panel_pinescript.py:105-107`](../../claudia/panel_pinescript.py#L105-L107)
+[`_render_pine_block`](../../claudia/panel_pinescript.py)
 
 This is also the only real client-side clipboard write in the app, and the concrete
 Panel-over-Chainlit win from the migration.
@@ -302,9 +301,9 @@ re-enabled in `finally`, and `repaint` leaves a busy button alone.
 **Two different intervals — do not conflate them:**
 
 - The **UI** re-reads the checker's cached status every **5 s**
-  (`add_periodic_callback(..., period=5000)`, [`:944`](../../claudia/panel_app.py#L944)).
+  (`add_periodic_callback(..., period=5000)`, [`_build_session_root`](../../claudia/panel_app.py)).
 - The **checker** polls the actual services every **60 s**
-  (`POLL_INTERVAL = 60`, [`status.py:31`](../../claudia/status.py#L31)) — that interval is set
+  (`POLL_INTERVAL = 60`, [`status.py`](../../claudia/status.py)) — that interval is set
   by IBKR's `/tickle` keepalive requirement, not by the UI.
 
 Alerts are separate from the lights: `ConnectivityChecker` pushes pre-formatted text to an
@@ -320,7 +319,7 @@ Until 2026-09-03 the buttons were sent as one `pn.Row` inside a "System" chat me
 (`_send_action_buttons`), and "Start IBKR Gateway" / "Launch TradingView" existed only when the
 service was offline at init. Now `ActionBar.row` sits at the bottom of the chat column, the
 three service buttons **always** exist, and state lives in their colour (§7). End Session is
-the fourth button, `light`, unchanged in behaviour. The per-service reconnect logic is
+the fourth button (`default` since 2026-09-04, §7), unchanged in behaviour. The per-service reconnect logic is
 unchanged too — the handlers moved verbatim into `panel_app._build_action_bar` with their
 progress lines redirected from `chat.send` to `SystemLog.say`.
 
@@ -355,7 +354,7 @@ libraries guarantee, quoted and executed, are in
 
 - **HoloViews/hvplot, not hand-built Bokeh glyphs** (superseded 2026-08-03 — see
   `data-surfaces-reference.md` D1). `build_chart_object`
-  ([`panel_chart.py:92-175`](../../claudia/panel_chart.py#L92-L175)) makes two separate
+  ([`panel_chart.py`](../../claudia/panel_chart.py)) makes two separate
   hvplot calls on a **plotting frame** whose x is the bar sequence (gap #76, 2026-09-25:
   `_plot_frame` numbers the bars 0…n−1 and carries the date as text; `_date_ticks` labels
   the first bar of each month, or of each day for intraday bars, with that bar's own date,
@@ -675,19 +674,18 @@ Full suite: `pytest` (**780 passed, 3 skipped** — re-run 2026-08-03). Gates:
 | `pandas` | `>=2.2` — lower bound only | **3.0.5** |
 | `panel-material-ui` | not declared | 0.14.1 (transitive via panel; **imported nowhere**) |
 
-**Resolved 2026-07-24 (was a known gap):** [`panel_chart.py:36`](../../claudia/panel_chart.py#L36)
-imports `bokeh.plotting` directly, but `bokeh` used to appear nowhere in `pyproject.toml` — it
+**Resolved 2026-07-24 (was a known gap):** [`panel_chart.py`](../../claudia/panel_chart.py)
+imports `bokeh` directly, but `bokeh` used to appear nowhere in `pyproject.toml` — it
 resolved only because panel depends on it, so a panel release dropping or renaming that dependency
 would have broken the chart pane at import time. It is now a declared direct dependency, with no
 upper bound, leaving panel as the single place that caps the version.
 
 mypy note: panel and bokeh both ship `py.typed`, so `ignore_missing_imports` is **not** needed
 for them — `pandas` does not, and is one of the three modules in the override list
-([`pyproject.toml:127-139`](../../pyproject.toml#L127-L139); line reference corrected
-2026-07-31, it pointed at the ruff ignore list).
+([`pyproject.toml`](../../pyproject.toml), `[[tool.mypy.overrides]]`).
 
 **Import cost, measured 2026-08-03:** `import hvplot.pandas`
-([`panel_chart.py:51`](../../claudia/panel_chart.py#L51)) is the dominant cost of importing
+([`panel_chart.py`](../../claudia/panel_chart.py)) is the dominant cost of importing
 `claudia.panel_chart` at all, paid once at `panel_app` import (`panel_app.py` imports
 `build_chart_pane` at module top — that module's own docstring). Measured via
 `python -X importtime -c "import claudia.panel_chart"`, six fresh-process runs (one ~1.3s
@@ -741,8 +739,8 @@ PyPI (uploaded 2026-06-01), and the venv was on it. Everything below came out of
 
 | Finding | Where it landed |
 |---|---|
-| **Release notes run ahead of packaging metadata — twice.** 1.9.0 says "Dropped support for Bokeh 3.7", yet 1.9.3's metadata still declares `bokeh<3.10,>=3.7.0`. 1.8.4 announced that from 1.9.0 "pandas will no longer be installed by default", yet 1.9.3 still declares `pandas>=1.2`. Copying panel's metadata floor — which is what the 2026-07-24 note did — inherits a floor panel itself no longer supports | `bokeh>=3.7` → **`>=3.8`** ([`pyproject.toml:12-23`](../../pyproject.toml#L12-L23)) |
-| **`pandas` was an undeclared direct import** — same class as the bokeh gap closed 2026-07-24. [`panel_chart.py:34`](../../claudia/panel_chart.py#L34) imports it, nothing in `pyproject.toml` did; it resolved only via panel (announced for removal) and ibkr_core_mcp (installed separately, not a declared dependency here) | added **`pandas>=2.2`** ([`pyproject.toml:24-29`](../../pyproject.toml#L24-L29)) |
+| **Release notes run ahead of packaging metadata — twice.** 1.9.0 says "Dropped support for Bokeh 3.7", yet 1.9.3's metadata still declares `bokeh<3.10,>=3.7.0`. 1.8.4 announced that from 1.9.0 "pandas will no longer be installed by default", yet 1.9.3 still declares `pandas>=1.2`. Copying panel's metadata floor — which is what the 2026-07-24 note did — inherits a floor panel itself no longer supports | `bokeh>=3.7` → **`>=3.8`** ([`pyproject.toml`](../../pyproject.toml)) |
+| **`pandas` was an undeclared direct import** — same class as the bokeh gap closed 2026-07-24. [`panel_chart.py`](../../claudia/panel_chart.py) imports it, nothing in `pyproject.toml` did; it resolved only via panel (announced for removal) and ibkr_core_mcp (installed separately, not a declared dependency here) | added **`pandas>=2.2`** ([`pyproject.toml`](../../pyproject.toml)) |
 | **The `name`/`button_type`/`button_style` deprecations have a removal target: Panel 2.0.** The warning text is explicit ("deprecated and will be removed in version 2.0"). All three fire `PendingDeprecationWarning` **only when passed as constructor keywords** — attribute assignment after construction is silent, so the suite's warning gate cannot catch a late `w.name = …` | §6, `label=`/`color=` item |
 | **`color`/`variant` are the canonical parameters, `button_type`/`button_style` the aliases** — the 2026-07-24 research doc had the direction reversed | corrected in place, [`2026-07-24-pinescript-and-actionable-buttons-research.md`](2026-07-24-pinescript-and-actionable-buttons-research.md) §B1 |
 | **1.9.0 switched Panel's HTML sanitization from `bleach` to `nh3` (#8503).** Checked against our own XSS control: [`panel_markdown.py`](../../claudia/panel_markdown.py) does not use Panel's sanitizer at all — it closes the vector with markdown-it's `html: False` plus `html.escape`. The engine swap does not touch it | no change needed |

@@ -337,16 +337,16 @@ And the rule that separates the two worlds:
 
 ### Where ClaudIA actually stands [C]
 
-Surveyed across `claudia/`:
+Surveyed across `claudia/` (call sites counted again 2026-12-15):
 
 | API | Count |
 |---|---|
-| `Button.on_click(...)` | **11** — order flow ×6, action buttons ×3, chart Load, PineScript inject |
-| `param.watch(...)` | **1** — the screenshot `FileInput` ([`panel_app.py:820`](../../claudia/panel_app.py#L820)) |
-| `js_on_click(...)` | **1** — the clipboard write ([`panel_pinescript.py:107`](../../claudia/panel_pinescript.py#L107)) |
+| `Button.on_click(...)` | **10** — order flow ×6, action bar ×2 (one line wires its three service buttons), chart Load, PineScript inject |
+| `param.watch(...)` | **2** — the screenshot `FileInput` ([`_build_chat_app`](../../claudia/panel_app.py)) and the P&L window selector ([`panel_dashboard.py`](../../claudia/panel_dashboard.py)) |
+| `js_on_click(...)` | **1** — the clipboard write ([`_render_pine_block`](../../claudia/panel_pinescript.py)) |
 | `pn.bind` / `pn.depends` / `pn.rx` / `@param.depends` | **0** |
 | `Viewer` / `PyComponent` / `param.Parameterized` subclass | **0** |
-| `pn.extension(...)` | **0** |
+| `pn.extension(...)` | **1** — at import, `"tabulator"` and `notifications=True` ([`panel_app.py`](../../claudia/panel_app.py)) |
 
 **ClaudIA is 100% on API #4, the lowest level.** That is not an accident and it is not
 obviously wrong: every one of those 13 call sites is a *transient event* or an *effect* —
@@ -425,8 +425,8 @@ separating, because only the first is a candidate for the upgrades below:
 
 | Idiom | Example | Signature | Composable into a layout tree? |
 |---|---|---|---|
-| **Returns a layout** | [`build_chart_pane()`](../../claudia/panel_chart.py#L110) | `-> pn.Column` | **Yes** — `panel_app` drops it straight into the session root |
-| **Pushes into a feed** | [`render_order_proposal()`](../../claudia/panel_order_flow.py#L45) | `-> None`, takes `chat` and calls `chat.send(...)` | **No** — it is a side effect on an existing `ChatInterface` |
+| **Returns a layout** | [`build_chart_pane()`](../../claudia/panel_chart.py) | `-> pn.Column` | **Yes** — `panel_app` drops it straight into the session root |
+| **Pushes into a feed** | [`render_order_proposal()`](../../claudia/panel_order_flow.py) | `-> None`, takes `chat` and calls `chat.send(...)` | **No** — it is a side effect on an existing `ChatInterface` |
 
 Zero ceremony, zero new concepts, and for the second idiom the imperative form is arguably
 correct (it *is* an effect — see §7).
