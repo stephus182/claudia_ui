@@ -12,6 +12,16 @@ documents under `docs/`.
 
 ## [Unreleased]
 
+### Security
+
+- **Panel 1.9.6 or a later fixed release is required** (`panel>=1.9.6,!=1.10.0,!=1.10.1,!=1.11.0,!=1.11.1`).
+  It brings the nine fixes of Panel's 2026-12-01 security release and the two of 1.9.5. Two of
+  them closed something in ClaudIA: a web request could make the server import an installed
+  module, and the error text of a tool step that raises would have been rendered as markup.
+  `safe_text` no longer escapes on top of Panel: on a fixed Panel that showed `S&amp;P 500` in
+  the System log. Upgrade an existing environment with `pip install -e ".[dev]"`; Python 3.11
+  gets 1.9.6, 3.12 and later get 1.11.2.
+
 ### Changed
 
 - **`ibkr_core_mcp` is installed from PyPI, not from a sibling checkout.** It is now a declared

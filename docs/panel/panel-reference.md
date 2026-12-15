@@ -9,7 +9,7 @@ Companion docs in this folder:
 - The two dated `2026-07-24-*.md` files — point-in-time *research* from the migration
   (chart pane, PineScript/actionable buttons). Not updated in place.
 
-Versions this document describes: **panel 1.9.3**, **bokeh 3.9.2**, Python 3.11.
+Versions this document describes: **panel 1.9.6**, **bokeh 3.9.2**, Python 3.11.
 
 ---
 
@@ -184,11 +184,12 @@ inheritance). Notable behavior:
   attribute-sets into `ChatStep.stream()` calls. Consecutive string `.stream()` calls
   concatenate with no separator, so it supplies its own `"\n\n"`
   ([`:59-62`](../../claudia/panel_sink.py#L59-L62)).
-- It **deliberately leaves `failed_title` unset** — verified live that setting it suppresses
-  `ChatStep`'s own automatic exception-message streaming, because that `self.stream(exc_msg)`
-  call in `__exit__` is gated on `failed_title` being `None`. Leaving it unset yields a
-  correct auto-title *and* the real error text, for free
-  ([`:29-33`](../../claudia/panel_sink.py#L29-L33)).
+- It **deliberately leaves `failed_title` unset** — setting it suppresses the error text
+  `ChatStep` adds on its own, because `__exit__` adds it only when `failed_title` is `None`.
+  Leaving it unset yields a correct auto-title *and* the real error text. **Since Panel 1.9.6
+  that text is a plain-text `Alert` pane of its own**; before, it was streamed unescaped into
+  the last Markdown pane, so markup in an exception ran in the browser (measured 2026-12-15).
+  Held by `test_a_failing_tool_steps_exception_is_not_markup`.
 - The three proposal methods use **deferred imports** of `claudia.panel_order_flow` to avoid a
   `panel_app ↔ panel_sink` import cycle ([`:122-132`](../../claudia/panel_sink.py#L122-L132)).
 
@@ -203,7 +204,7 @@ reads the live module global **at click time**, so a TradingView instance launch
 Read this section before touching any Panel code here. Each item cost real debugging time.
 
 ### `label=` / `color=`, never `name=` / `button_type=`
-`Widget.name` raises `PendingDeprecationWarning` on Panel 1.9.3 (probe-verified), which would
+`Widget.name` raises `PendingDeprecationWarning` on Panel 1.9.6 (probe-verified), which would
 break the test suite's 1-warning gate. `label=` is the supported replacement. Applies to
 `Button`, `BooleanStatus` (retired 2026-09-03), `TextInput`, `Select`.
 
@@ -536,7 +537,7 @@ way to notice it has passed; the command has neither problem. This is Known Gaps
 
 - `_find_buttons(chat)` walks chat messages for `pn.widgets.Button` objects.
 - `_get_click_callback(button)` reads `button.param.watchers["clicks"]["value"]` and filters on
-  `onlychanged is False`. Verified live against panel 1.9.3: `Button.on_click(cb)` is
+  `onlychanged is False`. Verified against panel 1.9.3 and again on 1.9.6: `Button.on_click(cb)` is
   implemented as `self.param.watch(cb, 'clicks', onlychanged=False)` and **there is no
   `_on_click` attribute**. Panel's internal sync watchers are always `onlychanged=True`, so
   that flag reliably isolates the production callback. Calling `.fn` and awaiting it exercises
@@ -669,9 +670,9 @@ Full suite: `pytest` (**780 passed, 3 skipped** — re-run 2026-08-03). Gates:
 
 | Package | Declared | Installed |
 |---|---|---|
-| `panel` | `>=1.9` ([`pyproject.toml:11`](../../pyproject.toml#L11)) — lower bound only | **1.9.3** |
-| `bokeh` | `>=3.8` ([`pyproject.toml:12-23`](../../pyproject.toml#L12-L23)) — lower bound only | **3.9.2** |
-| `pandas` | `>=2.2` ([`pyproject.toml:24-29`](../../pyproject.toml#L24-L29)) — lower bound only | **3.0.5** |
+| `panel` | `>=1.9.6,!=1.10.0,!=1.10.1,!=1.11.0,!=1.11.1` — a security floor, its reason in [`pyproject.toml`](../../pyproject.toml) | **1.9.6** |
+| `bokeh` | `>=3.8` — lower bound only | **3.9.2** |
+| `pandas` | `>=2.2` — lower bound only | **3.0.5** |
 | `panel-material-ui` | not declared | 0.14.1 (transitive via panel; **imported nowhere**) |
 
 **Resolved 2026-07-24 (was a known gap):** [`panel_chart.py:36`](../../claudia/panel_chart.py#L36)
@@ -695,6 +696,37 @@ outlier excluded as system jitter): `hvplot.pandas`'s own cumulative import time
 the total. Reported as a range because it did not settle on a single figure across runs, not
 because it is imprecise.
 
+### Upstream release checkpoint — 2026-12-15
+
+Sources, scraped with Firecrawl: the release pages <https://github.com/holoviz/panel/releases/tag/v1.9.6>
+and <https://panel.holoviz.org/about/releases.html> (1.9.4 to 1.11.2), and the advisory
+<https://github.com/holoviz/panel/security/advisories/GHSA-fwj9-wv8q-h7x9>. Every "measured"
+below was run on 1.9.3, 1.9.6 and 1.11.2 side by side.
+
+**1.9.6 is the last line for Python 3.11.** Panel calls it "a security release for Python 3.10
+and 3.11" and advises moving to 1.11.2 where possible; 1.10.0 dropped Python 3.10 and 3.11.
+
+| Finding | What it means here |
+|---|---|
+| **A request can no longer make the server import a module** (1.9.5, GHSA-wfhv-r23p-8x9w: any client could, "and shut it down with a single request") | **It reached ClaudIA.** Served with `pn.serve` on 1.9.3, a throwaway page imported a module of our choosing on a plain GET; on 1.9.6 it does not |
+| **`Str` escapes its own text** (GHSA-fwj9-wv8q-h7x9; affected: below 1.9.6, 1.10.0–1.10.1, 1.11.0–1.11.1) | `safe_text` no longer escapes as well: both together showed `S&amp;P 500`. The version rule in `pyproject.toml` excludes exactly the affected ranges, because on an affected Panel a bare `Str` runs markup |
+| **A `ChatStep` exception gets its own plain-text `Alert` pane** | Closes a hole our helpers could not reach (§5). No tool path raises into it today: the toolkit, the TradingView bridge and the local handlers all return their errors as text |
+| **An explicit `sizing_mode` now wins over a child's smaller one, and Panel warns when a child's overrides it** (1.9.4, #8687) | Nothing moved: ClaudIA's whole page, 67 components, has the same sizes on the three versions, and no warning is raised |
+| **`?theme=` with bytes that are not UTF-8 no longer raises** in Panel's own getter | `panel_theme.resolve_theme` already replaced them; no change |
+| **The loading spinner is redrawn** (1.9.4, #8686) | Cosmetic: the chart's Load button and the action bar |
+| **Events held before the page connects are sent once it has**, not dropped (1.9.4, #8698) | The `start=False` + `onload` pattern (§6) still runs. A served page doing what a ClaudIA session does — a repeating callback, a message from a thread, a click, a toast, a streamed reply, both addresses, the session-end callback — behaved the same on the three versions. The double registration that pattern avoids did not appear in so small a page on any of them, so that claim is not re-checked: keep the pattern |
+| `Tabulator.movable_columns` (1.9.4, #8685) | New and off by default; not used |
+| The rest of the nine: the Jupyter preview, two OAuth fixes, the guest cookie, `FileSelector`, `location.sync`, `/rest/session_info`, and the error page of a function-served app | ClaudIA uses none of these features. The error page is what a failing session factory would show; Panel now escapes it |
+
+57 checks of the measured claims in the five references gave the same results on 1.9.6 as on
+1.9.3, apart from the rows above; the line numbers into Panel's source that moved are corrected
+in place. Every other claim keeps its 1.9.3 measurement.
+
+**For the move off Python 3.11** (CI's 3.12 lane already runs 1.11.2, and the suite passes on
+it): 1.11.0 drops pandas from Panel's own requirements, and `pyproject.toml` already declares it
+here; `Tabulator` ignores a `width` set by a pandas Styler; a browser change reaches Python after
+20 ms, not 50. Nobody has looked at ClaudIA's interface on 1.10 or 1.11 yet.
+
 ### Upstream release checkpoint — 2026-07-31
 
 Source: <https://panel.holoviz.org/about/releases.html> — fetched whole (101 version sections,
@@ -704,8 +736,8 @@ app uses; the pre-1.8 sections were not reviewed (they describe versions this pr
 run). Every finding below is cross-checked against the installed dist metadata, a probe of the
 installed package, or PyPI — never against the notes alone.
 
-**No upgrade is pending.** 1.9.3 is the newest Panel release on both the releases page and
-PyPI (uploaded 2026-06-01); the venv is already on it. Everything below came out of that read.
+**No upgrade was pending on that date.** 1.9.3 was the newest Panel release on both the releases page and
+PyPI (uploaded 2026-06-01), and the venv was on it. Everything below came out of that read.
 
 | Finding | Where it landed |
 |---|---|

@@ -12,10 +12,10 @@ works today.
 Two rules govern this doc (same as its companion):
 
 1. **Every Panel claim is scraped and cited.** The official pages in §6 were fetched with
-   Firecrawl on **2026-09-02** (site docs at that date: **panel v1.9.4**; installed: **1.9.3**,
-   `pip show panel`). The 1.9.4 delta (§6, releases page) is mostly Tabulator/ESM/OAuth fixes;
+   Firecrawl on **2026-09-02** (site docs at that date: **panel v1.9.4**; installed then: 1.9.3,
+   **1.9.6 since 2026-12-15**). The 1.9.4 delta (§6, releases page) is mostly Tabulator/ESM/OAuth fixes;
    the three entries that touch this work are "Fix `Feed` rendering all objects at once"
-   (#8667 — `ChatFeed` renders its log in a `layout.Feed`, `feed.py:241`) and two Fast-theme fixes (#8704, #8652), none
+   (#8667 — `ChatFeed` renders its log in a `layout.Feed`, `feed.py:246`) and two Fast-theme fixes (#8704, #8652), none
    of which changes a parameter used here. Where the docs are silent, the installed source is cited by
    path and line, and the finding was executed, not read. **Our own code is cited by symbol**, not by
    line — every line anchor in this doc rotted twice on its first day; `grep -n` finds a symbol.
@@ -34,7 +34,7 @@ hearts, and a menu of other easy changes. Decisions taken in the same session:
 | Theme default | light unless `CLAUDIA_THEME=dark` | `panel_theme.apply_session_theme`, called in `panel_app._build_session_root` | `CLAUDIA_THEME` | unset the var |
 | Theme per tab | `?theme=dark` / `?theme=default` on the URL wins over the env var | `panel_theme.resolve_theme` | — | drop the query parameter |
 | ClaudIA's avatar | `claudia/assets/claudia-avatar.png` (round since 2026-10-20 — §2.2), registered in `ChatMessage.default_avatars` | `panel_theme.register_claudia_avatar`, called at import in `panel_app` right after `pn.extension(...)` | — | delete the file (letter fallback + one warning) |
-| Avatar disc (2026-10-20) | none — no grey disc and no shadow behind any avatar, so the round portrait's ring is its only edge; the System gear and the user's glyph lose their disc too (the operator's choice of three versions, render-checked in Panel 1.9.3 the same day) | `panel_theme.AVATAR_STYLESHEET`, passed as `message_params["stylesheets"]` in `panel_app._build_chat_app` | — | drop the `stylesheets` entry (Panel's 50 px grey disc returns). The rule rests on Panel's internal `.avatar` class (`chat_message.css`), not a documented setting: re-check it in the browser after a Panel upgrade |
+| Avatar disc (2026-10-20) | none — no grey disc and no shadow behind any avatar, so the round portrait's ring is its only edge; the System gear and the user's glyph lose their disc too (the operator's choice of three versions, render-checked in Panel 1.9.3 the same day) | `panel_theme.AVATAR_STYLESHEET`, passed as `message_params["stylesheets"]` in `panel_app._build_chat_app` | — | drop the `stylesheets` entry (Panel's 50 px grey disc returns). The rule rests on Panel's internal `.avatar` class (`chat_message.css`), not a documented setting: re-check it in the browser after a Panel upgrade (1.9.6: that stylesheet is byte-identical to 1.9.3's) |
 | Human's author label (typed messages and screenshot uploads alike) | `CLAUDIA_USER_NAME`, else `User` | `panel_theme.user_display_name`; applied as `user=` in `panel_app._build_chat_app` | `CLAUDIA_USER_NAME` | unset the var |
 | Footer buttons | Send only (Stop replaces it while a reply streams) | `show_rerun/undo/clear=False` in `panel_app._build_chat_app` | — | delete the three lines |
 | Input box | `ChatAreaInput`, 3 rows growing to 10, placeholder "Ask ClaudIA…", Enter sends | `widgets=` in `panel_app._build_chat_app` | — | delete `widgets=` |
@@ -148,7 +148,7 @@ on light. Values are case- and whitespace-insensitive.
 `FastListTemplate.theme_toggle`, and it is a page reload:
 
 ```js
-// panel/template/fast/js/fast_template.js:39-49 (installed 1.9.3)
+// panel/template/fast/js/fast_template.js:39-49 (1.9.3; the file is unchanged in 1.9.6)
 function toggleLightDarkTheme(theme) { … href = updateURLParameter(href, 'theme', theme); window.location.href = href }
 ```
 
@@ -297,9 +297,9 @@ Each was executed against the installed package, not inferred from prose.
 
 ### 3.1 The theme is session-scoped when set inside the session factory
 
-`panel/config.py` (1.9.3): `theme` is **not** in `_config._globals`, so
+`panel/config.py` (1.9.6): `theme` is **not** in `_config._globals`, so
 `pn.config.theme = x` while `state.curdoc` is set writes `_session_config[curdoc]`
-(`__setattr__`, lines 436-462), and the `theme` getter (`def theme`, line 675) reads that slot first. The
+(`__setattr__`, from line 444), and the `theme` getter (`def theme`, line 683) reads that slot first. The
 getter's order is: session slot → global slot (`_theme_`, set by `pn.extension(theme=…)` /
 `pn.config.theme` at import) → `?theme=` in `session_args` → `"default"`. **A global default
 therefore beats the URL parameter**, which is why ClaudIA resolves the precedence itself and
@@ -457,7 +457,7 @@ Site version at fetch time: panel v1.9.4.
 | Static files (`static_dirs`) | https://panel.holoviz.org/how_to/server/static_files.html |
 | Releases (1.9.4 delta vs installed 1.9.3) | https://panel.holoviz.org/about/releases.html |
 
-Installed-source citations (`.venv/lib/python3.11/site-packages/panel/`, 1.9.3): `config.py`
+Installed-source citations (`.venv/lib/python3.11/site-packages/panel/`, 1.9.6): `config.py`
 `_config.__setattr__` / `theme`; `chat/interface.py` `_init_widgets`; `chat/utils.py`
 `to_alpha_numeric`, `build_avatar_pane`; `template/fast/js/fast_template.js`
 `toggleLightDarkTheme`; `models/tabulator.py` `TABULATOR_THEMES`; `pane/holoviews.py`

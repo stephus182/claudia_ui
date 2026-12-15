@@ -8,7 +8,13 @@ version = "0.1.0"
 description = "ClaudIA — AI trading assistant powered by ibkr_core_mcp"
 requires-python = ">=3.11,<3.14"
 dependencies = [
-    "panel>=1.9",
+    # Security floor (2026-12-15, gap #125): Panel 1.9.6, 1.10.2 and 1.11.2 fix the same nine
+    # issues (https://github.com/holoviz/panel/releases/tag/v1.9.6). A bare `>=1.9.6` would
+    # still admit the four unfixed releases between them, so they are excluded by name.
+    # Python 3.11 resolves to 1.9.6, the last line that supports it; 3.12 and later to 1.11.2+.
+    # `panel_markdown.safe_text` relies on this floor: before 1.9.6 the `Str` pane did not
+    # escape its own text.
+    "panel>=1.9.6,!=1.10.0,!=1.10.1,!=1.11.0,!=1.11.1",
     # No longer a direct import: claudia/panel_chart.py's own `import bokeh.plotting` was
     # removed when that module moved to hvplot/HoloViews (superseded 2026-08-03 — D1,
     # docs/panel/data-surfaces-reference.md). bokeh now reaches this app as a panel
@@ -22,15 +28,15 @@ dependencies = [
     #
     # The floor is 3.8, NOT panel's own 3.7 metadata floor: panel 1.9.0's release notes
     # ("Dropped support for Bokeh 3.7") are ahead of its packaging metadata, which still
-    # admits 3.7.0 (both re-checked 2026-07-31 against
+    # admits 3.7.0 in 1.9.6 too (re-checked 2026-12-15 against
     # https://panel.holoviz.org/about/releases.html and the installed dist metadata).
     # bokeh>=3.8 is also what pn.config.reconnect requires.
     "bokeh>=3.8",
-    # Same rule, same file: claudia/panel_chart.py imports pandas directly. panel 1.9.3 still
+    # Same rule, same file: claudia/panel_chart.py imports pandas directly. panel 1.9.6 still
     # requires pandas>=1.2, but panel 1.8.4's release notes announced that as of 1.9.0 pandas
-    # would no longer be installed by default — that change has not reached the metadata yet
-    # (checked 2026-07-31), so this declaration is what keeps the chart pane importable when
-    # it does. Floor matched to ibkr_core_mcp's own (pandas>=2.2).
+    # would no longer be installed by default. It is still required by 1.9.6 and no longer by
+    # 1.11.2 (metadata read 2026-12-15), so on Python 3.12+ this declaration is what keeps the
+    # chart pane importable. Floor matched to ibkr_core_mcp's own (pandas>=2.2).
     "pandas>=2.2",
     # HoloViews becomes the charting layer for claudia/panel_chart.py (supersedes decision
     # D1 in docs/panel/data-surfaces-reference.md §1.1). This commit only declares the

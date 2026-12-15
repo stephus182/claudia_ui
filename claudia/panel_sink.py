@@ -23,17 +23,16 @@ if TYPE_CHECKING:
 
 class _PanelToolStepHandle:
     """Wraps a real pn.chat.ChatStep — Panel's built-in equivalent of Chainlit's
-    cl.Step, shipped in panel==1.9.3 (confirmed live, 2026-07-22 — see Phase 4's
-    header note for the verification). Translates the ToolStepHandle protocol's
-    plain .input/.output attribute-setting into ChatStep's own .stream() calls, and
-    delegates to ChatStep's own (synchronous) __enter__/__exit__ for status
-    transitions and exception formatting.
+    cl.Step (confirmed live on 1.9.3, 2026-07-22; re-checked on 1.9.6, 2026-12-15).
+    Translates the ToolStepHandle protocol's plain .input/.output attribute-setting
+    into ChatStep's own .stream() calls, and delegates to ChatStep's own (synchronous)
+    __enter__/__exit__ for status transitions and exception formatting.
 
     Deliberately does NOT set a custom failed_title on the underlying ChatStep —
-    verified live that doing so suppresses ChatStep's own automatic
-    exception-message streaming (the self.stream(exc_msg) call in its __exit__ is
-    gated on failed_title being None). Leaving it unset gets a correct
-    auto-generated title *and* the real error text in the body, for free.
+    doing so suppresses the error text ChatStep adds on its own (its __exit__ gates
+    it on failed_title being None). Leaving it unset gets a correct auto-generated
+    title *and* the real error text, in a plain-text Alert pane of its own since
+    Panel 1.9.6; before that it was streamed unescaped into the last Markdown pane.
     """
 
     def __init__(self, chat_step: pn.chat.ChatStep) -> None:

@@ -44,10 +44,15 @@ Distinct from:
 
 ### Living references — updated in place
 
-Versions described by all five, as of their last revision: **panel 1.9.3**, **bokeh 3.9.2**,
-**param 2.4.1**, **pandas 3.0.5**, Python 3.11 (`pip show panel bokeh param pandas` is the
-check; site docs were at 1.9.4 when `ui-customisation-reference.md` was last scraped,
-2026-09-02, and its §6 records the delta).
+Versions described by all five: **panel 1.9.6** (since 2026-12-15 — what was re-checked and
+what moved: `panel-reference.md` §11, "Upstream release checkpoint — 2026-12-15"), **bokeh
+3.9.2**, **param 2.4.1**, **pandas 3.0.5**, Python 3.11 (`pip show panel bokeh param pandas` is
+the check).
+
+⚠ **The Panel site no longer describes the version we run.** It describes the latest release
+(1.11.2 on 2026-12-15; no pages for 1.9.6 were found), and 1.10 and later need Python 3.12.
+So a page scraped today can show a parameter or behaviour 1.9.6 does not have: check the
+installed package before relying on it.
 
 - [Panel implementation reference](panel-reference.md) — **how ClaudIA uses Panel today.**
   Serving model (`pn.serve`, `websocket_origin`, SIGTERM translation); the module map
@@ -198,7 +203,7 @@ orientation:
   construction, though both params exist). `color="light"` is borderless in Bokeh's CSS
   (`border-color: transparent`, verified 2026-09-04), so a neutral button on the white page is
   `"default"`. **Status dots** (retired 2026-09-03 for the action bar's buttons):
-  `pn.indicators.BooleanStatus(value, color)` — no `description` parameter on 1.9.3, so no
+  `pn.indicators.BooleanStatus(value, color)` — no `description` parameter on 1.9.6, so no
   tooltip. **File upload:** standalone `pn.widgets.FileInput` + param watcher (a
   `ChatInterface` `widgets=[FileInput]` gets unpacked before the callback — does NOT work).
   (plan Tasks 6.2 / 8.1; `panel-reference.md` §6–§7)
