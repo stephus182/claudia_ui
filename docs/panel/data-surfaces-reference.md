@@ -108,7 +108,7 @@ weighed on its own merits rather than against D1. **Not scheduled, not designed*
 idea is not lost and so it is not confused with the display path.
 
 **Follow-up, independent of all three — CLOSED 2026-07-24:** `bokeh` is imported directly at
-[`panel_chart.py:36`](../../claudia/panel_chart.py#L36) but was declared nowhere in
+[`panel_chart.py`](../../claudia/panel_chart.py) but was declared nowhere in
 `pyproject.toml`, resolving only because Panel depends on it. Now declared as `bokeh>=3.8`
 ([`pyproject.toml`](../../pyproject.toml)), with no upper bound here so panel
 remains the single place that caps it. **Floor raised 3.7 → 3.8 on 2026-07-31:** panel's
@@ -434,7 +434,7 @@ Two consequences that matter more than the syntax:
   own `on_session_destroyed`. Anything shared has to go through a process-wide channel:
   a module singleton (ClaudIA's existing pattern **[C]**), `pn.state.cache`, or the SQLite store.
   ⚠ `pn.state.cache` is process-wide, so the `_init_lock` data-integrity reasoning in
-  [`panel_app.py:751-761`](../../claudia/panel_app.py#L751-L761) applies to it too — a second
+  [`_init_session`](../../claudia/panel_app.py) applies to it too — a second
   session's writes must not race the GDrive DB swap.
 
 Also available on the same server, if a surface should be reachable outside a Panel session:
@@ -451,7 +451,7 @@ Three ways to push new data into a live surface, cheapest last:
 
 | Mechanism | Applies to | Cost |
 |---|---|---|
-| **Replace** — `pane.object = new_figure` | Any pane; what the chart pane does today ([`panel_chart.py:163`](../../claudia/panel_chart.py#L163)) **[C]** | Whole object re-serialized |
+| **Replace** — `pane.object = new_figure` | Any pane; what the chart pane does today ([`build_chart_pane`](../../claudia/panel_chart.py)) **[C]** | Whole object re-serialized |
 | **Stream** — `.stream(data, rollover=…, follow=…)` | `Tabulator` **[P]**, `Perspective` **[P]**, `Trend` **[P]**, bokeh `ColumnDataSource` **[P]** | Only new rows on the wire **[S]** |
 | **Patch** — `.patch({col: [(idx, val)]})` | `Tabulator` **[P]**, `Perspective` **[P]**, `ColumnDataSource` **[P]** | Only changed cells |
 
@@ -468,7 +468,7 @@ with `.start()`, `.stop()`, `.counter`, and a `running` param that can be linked
 
 **This repo already has the non-obvious part solved:** register with `start=False` and start it
 from `pn.state.onload`, or a held-event replay raises a per-session bokeh `ValueError`
-(`panel-reference.md` §6; [`panel_app.py:937-945`](../../claudia/panel_app.py#L937-L945)) **[C]**.
+(`panel-reference.md` §6; [`_build_session_root`](../../claudia/panel_app.py)) **[C]**.
 The official docs make the same point differently — with `pn.serve` you cannot start a periodic
 callback before the app is served, so it must be created inside the app function **[S]**.
 
@@ -479,7 +479,7 @@ separate streaming API to learn.
 ### 5.3 Push from outside the event loop
 
 Already established and verified in this repo: `loop.call_soon_threadsafe(partial(...))` is the
-thread → session bridge ([`panel_app.py:804-816`](../../claudia/panel_app.py#L804-L816), probe
+thread → session bridge ([`_on_doc_change`](../../claudia/panel_app.py), probe
 `docs/probes/d4_probe.py`) **[C]**. Any surface fed by `ExecutionListener`'s WebSocket or by a
 watchdog thread must go through it. `pn.state.execute` exists for scheduling onto the loop **[P]**.
 
@@ -494,7 +494,7 @@ loop freezes every session (`panel-reference.md` §3.3, §6) **[C]**.
 - `.link(target, bidirectional=True, value='running')` — high-level Python link **[S]**
 - `.jslink(...)` / `.jscallback(...)` — **client-side**, no server round-trip **[S]**. Related:
   the shipped `js_on_click` clipboard write, which is injection-safe because bokeh serializes args
-  into JS variables rather than concatenating ([`panel_pinescript.py:105-107`](../../claudia/panel_pinescript.py#L105-L107)) **[C]**
+  into JS variables rather than concatenating ([`_render_pine_block`](../../claudia/panel_pinescript.py)) **[C]**
 - `pn.cache` decorator — memoize by inputs with `max_items`, `policy` (`LRU`/`LFU`/`FIFO`), `ttl`
   **[S]**. Relevant if a table re-derives from the same parquet cache the chart pane reads
 
@@ -576,7 +576,7 @@ model's tool loop, which is harder to constrain and to test than a rendered bloc
 ### Independent mode
 
 Already demonstrated: the chart pane's Load button owns its own fetch and never consults the
-conversation ([`panel_chart.py:130`](../../claudia/panel_chart.py#L130)) **[C]**. Any new surface
+conversation ([`build_chart_pane`](../../claudia/panel_chart.py)) **[C]**. Any new surface
 should keep that dual capability — user-drivable *and* chatbot-drivable — rather than depending on
 the agent to function.
 
