@@ -69,9 +69,9 @@ browser window** and is **serialised per profile**, both required rather than in
 ## Panel framework reference (`docs/panel/`)
 
 Living reference for the Panel UI (the framework since the 2026-07-24 Chainlit→Panel
-cutover) — each claim backed by a `file:line`, the installed package, or a scraped URL. Start
+cutover) — each claim backed by the code it names, the installed package, or a scraped URL. Start
 at [`panel/README.md`](panel/README.md): it opens with a question → document table, then
-indexes the five living references, the two dated research notes, the git-ignored screenshot
+indexes the five living references, the three dated research notes, the git-ignored screenshot
 folder, and the verified findings the migration rests on.
 
 | File | Description |
@@ -80,11 +80,11 @@ folder, and the verified findings the migration rests on.
 | [`panel/ui-design-reference.md`](panel/ui-design-reference.md) | UI design & styling — the honest baseline (no CSS, no template; `pn.extension` since 2026-08-04, session-scoped theme since 2026-09-02), the shadow-DOM constraint, Panel's scraped styling surface (designs/themes/tokens/templates), `ChatInterface`'s own parameters, open design questions, the proposed Track D direction, official-source index |
 | [`panel/ui-customisation-reference.md`](panel/ui-customisation-reference.md) | What is set and how to change it — phase 1 (2026-09-02): theme default + URL override, ClaudIA's avatar, user label, Send-only footer, no reaction icons, intro card, pinned layout; §2.6 the System log + action bar (2026-09-03) and the log-vs-chat routing rule; a costed menu of the next easy changes; phase-2 candidates with their real cost; the 2026-09-04 review record |
 | [`panel/component-model-reference.md`](panel/component-model-reference.md) | How a Panel component is built, parameterised, wired and updated — taxonomy, real class hierarchy, the Param foundation, the four interactivity APIs ranked, the four routes to a custom component (`PyComponent`, not `Viewer`) — the model behind the two references above |
-| [`panel/data-surfaces-reference.md`](panel/data-surfaces-reference.md) | Tabulator / Number / ECharts, the `pn.extension()` gate, side windows, stream/patch + connectivity, and the gotchas index (28 measured entries as of 2026-10-01, 16 onwards found live against the account) — the reference the live dashboard was built from |
+| [`panel/data-surfaces-reference.md`](panel/data-surfaces-reference.md) | Tabulator / Number / ECharts, the `pn.extension()` gate, side windows, stream/patch + connectivity, and the gotchas index (33 entries on 2026-12-16, most from 16 onwards found live against the account) — the reference the live dashboard was built from |
 
 Plus three dated research docs (candlestick chart pane; PineScript/actionable buttons — both
 partly superseded by what shipped, each says by what; and the 2026-09-25 chart axis / ticks /
-volume research for gaps #76 and #75, not yet built) and `panel/screenshots/`, which is
+volume research for gaps #76 and #75, both shipped) and `panel/screenshots/`, which is
 **git-ignored** because most captures show account data; its own local `README.md` catalogs
 every file with an honest account-data column. The post-migration restyle (Track D) draws
 from here.

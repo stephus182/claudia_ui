@@ -57,7 +57,8 @@ installed package before relying on it.
 - [Panel implementation reference](panel-reference.md) — **how ClaudIA uses Panel today.**
   Serving model (`pn.serve`, `websocket_origin`, SIGTERM translation); the module map
   (`panel_app` · `panel_system_log` · `panel_action_bar` · `panel_sink` · `panel_order_flow` ·
-  `panel_chart` · `panel_pinescript` · `message_sink`); session lifecycle (the init gate, the
+  `panel_chart` · `panel_pinescript` · `panel_dashboard` · `panel_markdown` · `panel_theme` ·
+  `message_sink`); session lifecycle (the init gate, the
   `_init_lock` data-integrity rationale, the V4 destroy contract, cleanup); the layout tree;
   the `MessageSink` seam; the widget idioms and gotchas that cost real debugging time; the
   status lights as the **action bar's buttons** and the **System log** (§7–§8, both since
@@ -67,8 +68,8 @@ installed package before relying on it.
   without a browser (§10 — the `_get_click_callback` idiom, asserting on a HoloViews chart,
   **what does and does not prove a served app renders**; the per-file test table there was
   counted 2026-08-03 and drifts — `pytest --collect-only -q tests/test_panel_*.py` is the
-  current figure, 379 on 2026-09-10); versions and dependencies with an upstream release
-  checkpoint (§11). Every claim cites a `file:line`.
+  current figure, 554 on `main` on 2026-12-16); versions and dependencies with an upstream release
+  checkpoint (§11). Every claim names the function it describes.
 - [Panel UI design & styling reference](ui-design-reference.md) — **the styling surface and
   the restyle proposal.** §1 is the honest visual baseline, as a table of what is and is not
   set: still no `.css` file, no `stylesheets=`, no `design=`, no template — but
@@ -126,17 +127,18 @@ installed package before relying on it.
   `Tabs` vs templates vs a second `pn.serve` slug), the connectivity surface (stream/patch,
   periodic callbacks, `pn.bind`, URL sync, reconnect, thread bridge), a **sketch** — not a
   design — for chatbot-piloted vs independently-driven surfaces, and the **gotchas index**
-  (§8; 27 entries as of 2026-08-04, those numbered 16 and above measured against a live
+  (§8; 33 entries on 2026-12-16, most of those numbered 16 and above measured against a live
   account rather than scraped, including the ledger `BASE` row that reports its own currency
   as the literal string `"BASE"`). Every claim tagged scraped / probed / code / unverified.
 
 ### Research — point-in-time, not updated
 
-- [2026-07-24 — External candlestick chart pane (Phase 10)](2026-07-24-candlestick-chart-pane-research.md)
 - [2026-09-25 — Continuous candles and a readable volume row: what hvPlot, HoloViews and Bokeh guarantee](2026-09-25-chart-axis-ticks-volume-research.md)
   — for gaps #76/#75: the bar-sequence x axis (`x=`, `hover_cols`), `(position, label)` ticks,
   `NumeralTickFormatter` (`0.0a` → `1.2m`), a colour value-dimension on `hv.Bars` — vendor quotes
-  plus facts executed against the installed versions; nothing built yet
+  plus facts executed against the installed versions. Written before the build; both gaps shipped
+  (`panel-reference.md` §9).
+- [2026-07-24 — External candlestick chart pane (Phase 10)](2026-07-24-candlestick-chart-pane-research.md)
   — Bokeh candlestick via `segment`+`vbar` glyphs; `pn.pane.Bokeh` embed + `pane.object=`
   refresh; OHLCV from `toolkit._cache.load` with fetch-on-miss; symbol/period/bar controls +
   `loading` spinner; side-by-side placement. All APIs verified live that day. **The
@@ -178,7 +180,7 @@ What the folder holds, by batch (as of 2026-09-10):
 ## Cross-referenced verified findings
 
 Originally recorded in the migration plan and summarized here. **These live in full, with
-`file:line` citations to the code that depends on them, in
+the code that depends on them named, in
 [`panel-reference.md`](panel-reference.md)** — start there. The summary is kept for quick
 orientation:
 

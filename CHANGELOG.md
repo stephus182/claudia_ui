@@ -24,6 +24,10 @@ documents under `docs/`.
 
 ### Changed
 
+- **The yearly P&L chart draws one point and one bar per week**, every week of the year so far. A
+  week without trading stands at zero, and the current week is drawn at full width with what is
+  not yet on a statement inside it. Weekly and Monthly keep one bar per trading day. On every view
+  a bar stands in the middle of its day or week.
 - **`ibkr_core_mcp` is installed from PyPI, not from a sibling checkout.** It is now a declared
   dependency — `ibkr-core-mcp>=2.0.1,<3` in `pyproject.toml` — resolved from
   [pypi.org/project/ibkr-core-mcp](https://pypi.org/project/ibkr-core-mcp/) (first release 2.0.1,
@@ -52,6 +56,8 @@ documents under `docs/`.
 
 ### Fixed
 
+- **The Weekly P&L chart no longer runs past today.** Its bars were as wide as the gap between two
+  trading days, not as wide as a day.
 - **The forward-compatibility CI lane now proves its editable override took, instead of
   printing a path.** That lane installs `ibkr_core_mcp` from a checkout of `main` over the
   PyPI copy; if the install silently failed, every seam assertion in it ran against the
