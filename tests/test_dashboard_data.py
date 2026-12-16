@@ -2153,7 +2153,7 @@ def test_weekly_buckets_sum_the_days_inside_them():
             (date(2026, 9, 8), 250.0),  # Tue, week of Sep 7
         ]
     )
-    weekly = dd.weekly_series(pts)
+    weekly = dd.weekly_series(pts, date(2026, 9, 1), date(2026, 9, 8))
     assert [p.day for p in weekly] == [date(2026, 8, 31), date(2026, 9, 7)]
     assert [p.realised for p in weekly] == pytest.approx([60.0, 250.0])
 
@@ -2164,7 +2164,7 @@ def test_the_weekly_total_equals_the_daily_total():
         dd.RealisedPoint(day=date(2026, 9, d), realised=float(r), cumulative=0.0)
         for d, r in [(1, 100), (3, -40), (8, 250), (21, -900), (23, 2922)]
     )
-    weekly = dd.weekly_series(pts)
+    weekly = dd.weekly_series(pts, date(2026, 9, 1), date(2026, 9, 23))
     assert sum(p.realised for p in weekly) == pytest.approx(sum(p.realised for p in pts))
     assert weekly[-1].cumulative == pytest.approx(sum(p.realised for p in pts))
 
@@ -2175,12 +2175,32 @@ def test_the_running_total_is_rebuilt_over_the_buckets():
         dd.RealisedPoint(day=date(2026, 9, d), realised=float(r), cumulative=0.0)
         for d, r in [(1, 100), (3, -40), (8, 250)]
     )
-    assert [p.cumulative for p in dd.weekly_series(pts)] == pytest.approx([60.0, 310.0])
+    weekly = dd.weekly_series(pts, date(2026, 9, 1), date(2026, 9, 8))
+    assert [p.cumulative for p in weekly] == pytest.approx([60.0, 310.0])
+
+
+def test_every_week_of_the_window_has_a_point_the_untraded_ones_at_zero():
+    """Operator 2026-12-16 (gap #130): one bar per week; a week without trading is 0 in the
+    realised row and level with the week before in the cumulative one. The first week is the
+    one 1 January falls in, so it opens on a Monday of the year before."""
+    pts = (
+        dd.RealisedPoint(date(2026, 1, 13), 100.0, 100.0),
+        dd.RealisedPoint(date(2026, 1, 28), -40.0, 60.0),
+    )
+    weekly = dd.weekly_series(pts, date(2026, 1, 1), date(2026, 2, 4))
+    assert [(p.day, p.realised, p.cumulative) for p in weekly] == [
+        (date(2025, 12, 29), 0.0, 0.0),
+        (date(2026, 1, 5), 0.0, 0.0),
+        (date(2026, 1, 12), 100.0, 100.0),
+        (date(2026, 1, 19), 0.0, 100.0),
+        (date(2026, 1, 26), -40.0, 60.0),
+        (date(2026, 2, 2), 0.0, 60.0),
+    ]
 
 
 def test_an_empty_series_stays_empty():
-    """No buckets to invent."""
-    assert dd.weekly_series(()) == ()
+    """Nothing realised and nothing pending: the pane says so in words, not in zero bars."""
+    assert dd.weekly_series((), date(2026, 1, 1), date(2026, 9, 8)) == ()
 
 
 # ── Time in force from order status, never from the live-orders row (gap #70, 2026-09-24) ──

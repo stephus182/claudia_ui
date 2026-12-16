@@ -671,7 +671,11 @@ the fix that established this (75,480 → 2,910 tokens/session).
   end for the part not yet on a statement (placed at today, because a pending fill has no trade
   date), and since 2026-10-20 it starts at zero on the window's first day (`from_zero`: a
   to-date window stands at nothing before its first trade, so one trading day is a curve; the
-  daily bars take no anchor).
+  daily bars take no anchor). **The YTD chart is one point and one bar per week, every week of
+  the year so far** (operator 2026-12-16, gap #130, `weekly_series`): Monday-to-Sunday weeks, a
+  week without trading at 0, the current week at full width with the pending part inside it, so
+  a week is final once its last statement is in. Weekly and Monthly stay one bar per trading
+  day, and every bar and step is as wide as its own day or week, never as the spacing.
   The Daily line's book is every Flex execution of a contract plus the fills not on a
   statement yet (`flex_fills` + `build_book`), so a contract is never declined by a
   fill-window edge — the seven-day window alone had declined CL when its first fill closed a

@@ -627,6 +627,11 @@ Two things the docs do **not** say, both measured here the same day:
   overlay must be built from **one pre-stepped frame** rather than by setting an option on
   the line. `panel_dashboard._step_frame` is that expansion: x repeated and shifted forward,
   y repeated and shifted back, which is `steps-post` by construction.
+- **`Bars` on a date axis take their width from the closest pair, for every bar.** HoloViews
+  multiplies `bar_width` by the smallest spacing (`BarPlot.get_data`, HoloViews 1.23.1), so one
+  pair two days apart makes a year of weekly bars two days wide, and two bars on the same date
+  make every bar 0 wide: no error, an empty row (both measured 2026-12-16, gap #130).
+  `build_realised_chart` divides `bar_width` by that spacing and draws one bar per date.
 
 Candle-geometry assertions need `pytest.approx`: at daily spacing the measured body is
 `16:47:59.999998`, one microsecond under an exact `Timedelta(hours=24) * 0.7`, because
