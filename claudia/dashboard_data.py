@@ -2101,9 +2101,9 @@ def with_pending_step(
     Operator 2026-09-29: "make sure the graph actually matches the last number" — the curve
     ends at the window's to-date figure, and the pending executions are real, so the point
     is drawn exactly like every settled one. It sits at `end` (the window's end, today)
-    because a pending fill has no trade date yet; the pane's note says so. Called after any
-    regrouping (`weekly_series`), so the point is never merged into a bucket. When the
-    pending part could not be read, nothing is appended and the curve ends settled.
+    because a pending fill has no trade date yet; the pane's note says so. On the YTD view
+    `weekly_series` then puts it in the current week's point (operator 2026-12-16, gap #130).
+    When the pending part could not be read, nothing is appended and the curve ends settled.
     """
     if wtd is None or wtd.pending is None:
         return points
@@ -2112,37 +2112,47 @@ def with_pending_step(
     return (*points, RealisedPoint(day=end, realised=net, cumulative=round(before + net, 2)))
 
 
-def weekly_series(points: tuple[RealisedPoint, ...]) -> tuple[RealisedPoint, ...]:
-    """`points` regrouped into ISO weeks, with the running total rebuilt over the buckets.
+def weekly_series(
+    points: tuple[RealisedPoint, ...], start: date, end: date
+) -> tuple[RealisedPoint, ...]:
+    """`points`, all inside `start`..`end`, regrouped into one point for EVERY week of that
+    window, with the running total rebuilt over the weeks.
 
     **Why a view would want this.** The YTD pane drew 131 daily bars in a few hundred
     pixels — hairlines, unreadable (seen 2026-09-23). Aggregating only the bars was
     considered and rejected: two rows at different resolutions sharing one x-axis is harder
     to read than either, so a view that regroups regroups **both** its rows.
 
-    Buckets open on the week's **Monday**, so a week is a week regardless of which days
-    inside it traded, and a week with no trading simply does not appear — the same rule the
-    daily series already follows for days, and the reason the stepped line remains honest
-    at either resolution.
+    **Every week, traded or not** (operator 2026-12-16, gap #130): a week without trading is
+    0 and leaves the running total where it was. Weeks open on Monday. The window's first and
+    last weeks may be part weeks — 1 January falls inside one, and the current week is drawn
+    as it stands, then refreshed until it is over.
 
-    The running total is rebuilt over the buckets rather than sampled from the daily one,
-    so a week's point is the cumulative through the **end** of that week — exactly as a
-    day's point is the cumulative through the end of that day.
+    A week's point is the cumulative through the **end** of that week, exactly as a day's
+    point is the cumulative through the end of that day. Called after `with_pending_step`,
+    so the part not yet on a statement is in the week of `end`.
 
-    **Nothing is created or lost.** The sum over the buckets equals the sum over the days,
+    **Nothing is created or lost.** The sum over the weeks equals the sum over the days,
     which is what lets a view change resolution without changing the money it reports; the
     test asserting that is the one to keep if any of these are ever trimmed.
+
+    No points, no weeks: with nothing realised and nothing pending, the pane says so in words.
     """
+    if not points:
+        return ()
     totals: dict[date, float] = {}
+    monday = week_start(start)
+    while monday <= end:
+        totals[monday] = 0.0
+        monday += timedelta(days=7)
     for p in points:
-        monday = p.day - timedelta(days=p.day.weekday())
-        totals[monday] = totals.get(monday, 0.0) + p.realised
+        totals[week_start(p.day)] += p.realised
 
     out: list[RealisedPoint] = []
     running = 0.0
-    for monday in sorted(totals):
-        running += totals[monday]
-        out.append(RealisedPoint(monday, totals[monday], running))
+    for monday, total in totals.items():
+        running += total
+        out.append(RealisedPoint(monday, total, running))
     return tuple(out)
 
 

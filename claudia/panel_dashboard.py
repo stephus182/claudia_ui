@@ -520,14 +520,16 @@ def realised_chart_note(
     points: tuple[RealisedPoint, ...],
     currency: str,
     unit: str = "day",
-    pending_last: bool = False,
+    pending: float | None = None,
 ) -> str:
-    """Why the chart is absent, when it is; and, when it was drawn with a pending point,
-    which point that is. Empty string otherwise.
+    """Why the chart is absent, when it is; and, when it was drawn, where the part not yet on
+    a statement stands in it. Empty string otherwise.
 
-    `pending_last` says the last point is the part not yet on a statement (operator
-    2026-09-29): it is placed at the window's end because a pending fill has no trade date
-    yet, and the reader is told so in one sentence.
+    `pending` is that part, None when it could not be read. A pending fill has no trade date
+    yet, so it is drawn at the window's end and the reader is told so in one sentence: a last
+    point of its own on a daily view (operator 2026-09-29), inside the current week's bar on
+    the YTD one (operator 2026-12-16, gap #130). That bar is drawn even when the part could
+    not be read, so the note then says what is missing from it.
 
     A window can legitimately hold fewer than two trading days — a Monday-start week
     read on a Tuesday, with Flex still T+1, has exactly one. Saying so and printing the
@@ -539,20 +541,30 @@ def realised_chart_note(
         return "_No realised P&L in this window._"
     if len(points) == 1:
         only = points[0]
-        # `unit` because the YTD view regroups to weeks: a year-to-date pane in early
-        # January legitimately holds one bucket, and calling that bucket a day would
-        # misstate how much trading it covers.
-        opened = "beginning" if unit == "week" else ""
+        # `unit` because the YTD view regroups to weeks: in the first days of January it
+        # holds one, and calling that week a day would misstate how much it covers.
+        what, opened = ("week", "beginning ") if unit == "week" else ("trading day", "")
         return (
-            f"_Only one trading {unit} in this window — **{opened}{only.day.isoformat()}: "
+            f"_Only one {what} in this window — **{opened}{only.day.isoformat()}: "
             f"{fmt_signed(only.realised, currency)}**. A curve needs at least two "
             f"points, so none is drawn._"
         )
-    if pending_last:
-        last = points[-1]
+    last_day = points[-1].day.isoformat()
+    if unit == "week":
+        if pending is None:
+            return (
+                f"_The last bar (week of {last_day}) is the settled part alone: the part not "
+                f"yet on a statement could not be read._"
+            )
         return (
-            f"_The last point ({last.day.isoformat()}) is the part not yet on a statement, "
-            f"**{fmt_signed(last.realised, currency)}** — placed at today because a pending "
+            f"_The last bar (week of {last_day}) is not final. It includes the part not yet on "
+            f"a statement, **{fmt_signed(pending, currency)}** — placed in this week because a "
+            f"pending fill has no trade date yet._"
+        )
+    if pending is not None:
+        return (
+            f"_The last point ({last_day}) is the part not yet on a statement, "
+            f"**{fmt_signed(pending, currency)}** — placed at today because a pending "
             f"fill has no trade date yet._"
         )
     return ""
@@ -652,7 +664,15 @@ def _break_even() -> Any:
     return hv.HLine(0).opts(color=FLAT_COLOR, line_width=1, line_dash="dashed")
 
 
-def _step_frame(df: pd.DataFrame) -> pd.DataFrame:
+# How long one point of a view stands for: a day, or a week on the YTD view. Both rows take
+# their widths from it, never from the spacing of the points: two trading days two apart drew
+# every bar, and the curve's last step, at two days (gap #129, seen live 2026-12-16).
+_UNIT_SPAN = {"day": pd.Timedelta(days=1), "week": pd.Timedelta(days=7)}
+# The share of its span a bar fills; HoloViews' own default.
+_BAR_FILL = 0.8
+
+
+def _step_frame(df: pd.DataFrame, unit: str = "day") -> pd.DataFrame:
     """`df` expanded so a line drawn through it HOLDS each value until the next day.
 
     **Why the expansion rather than an option.** HoloViews documents `interpolation` on
@@ -682,27 +702,23 @@ def _step_frame(df: pd.DataFrame) -> pd.DataFrame:
     last, which is the window total the table above the chart is reporting. Seen in a
     screenshot the day the step shape shipped: the total was a zero-width hairline against
     the right edge while every other day occupied its own span. One extra point carrying
-    the same value gives the final day the same treatment as the rest. A day rather than
-    some other interval because that is what the series is measured in, and the claim it
-    makes — "this total stood for the day it was struck" — is one the statement supports.
+    the same value gives the final day the same treatment as the rest: one `unit` of the
+    view, a day, or a week on the YTD one (`_UNIT_SPAN`).
     """
     days = df["day"].to_numpy()
     values = df["cumulative"].to_numpy()
-    # The tail is one BUCKET wide, taken from the series' own minimum spacing rather than
-    # hardcoded to a day: the YTD view's points are weekly, and a one-day tail would draw
-    # the year's closing figure as a sliver. Minimum, not last, because trading days are
-    # unevenly spaced — the same idiom hvplot uses to size bars.
-    bucket = np.min(np.diff(days)) if len(days) > 1 else np.timedelta64(1, "D")
     return pd.DataFrame(
         {
-            "day": np.append(np.repeat(days, 2)[1:], days[-1] + bucket),
+            "day": np.append(np.repeat(days, 2)[1:], days[-1] + _UNIT_SPAN[unit].to_timedelta64()),
             "cumulative": np.append(np.repeat(values, 2)[:-1], values[-1]),
         }
     )
 
 
-def _money_hover(field: str, label: str) -> Any:
-    """A tooltip that reads like money on a daily series, built fresh for each figure.
+def _money_hover(field: str, label: str, unit: str = "day") -> Any:
+    """A tooltip that reads like money on a dated series, built fresh for each figure.
+
+    It reads `opens`, the day or the Monday the bar stands for, not its place on the axis.
 
     Two reasons this is explicit rather than hvplot's default. The default promoted every
     frame column to a tooltip, including the internal `_bar_color`, so hovering a bar
@@ -715,15 +731,24 @@ def _money_hover(field: str, label: str) -> Any:
     from bokeh.models import HoverTool
 
     return HoverTool(
-        tooltips=[("Day", "@day{%F}"), (label, f"@{field}{{+0,0.00}}")],
-        formatters={"@day": "datetime"},
+        tooltips=[
+            ("Week of" if unit == "week" else "Day", "@opens{%F}"),
+            (label, f"@{field}{{+0,0.00}}"),
+        ],
+        formatters={"@opens": "datetime"},
     )
 
 
 def build_realised_chart(
-    points: tuple[RealisedPoint, ...], title: str, start: date | None = None
+    points: tuple[RealisedPoint, ...],
+    title: str,
+    start: date | None = None,
+    unit: str = "day",
 ) -> Any:
-    """Cumulative realised P&L over the window, with daily realisations beneath.
+    """Cumulative realised P&L over the window, with each day's — or week's — beneath.
+
+    `unit` is what one point stands for: a day, or a week on the YTD view, whose points come
+    from `dashboard_data.weekly_series`, every week of the year so far (gap #130).
 
     With `start`, the window's first day, the cumulative row begins at ZERO there
     (`dashboard_data.from_zero`, 2026-10-20): a to-date window stands at nothing before its
@@ -742,9 +767,9 @@ def build_realised_chart(
     `panel_chart.build_chart_object` (which raises for a different reason: hvplot sizing
     candles off `np.min(np.diff(x))` on an empty diff).
 
-    Only days that traded appear, so the cumulative line steps between them. That is the
-    honest shape: nothing was realised in between, and interpolating a smooth slope
-    across non-trading days would imply observations no statement covers.
+    On a daily view only days that traded appear, so the cumulative line steps between
+    them. That is the honest shape: nothing was realised in between, and interpolating a
+    smooth slope across non-trading days would imply observations no statement covers.
 
     Returns `Any` for the same reason `panel_chart.build_chart_object` does — pandas is
     on mypy's `ignore_missing_imports` list, so everything chained off `.hvplot` is `Any`
@@ -772,7 +797,7 @@ def build_realised_chart(
     # and closed at +855 drew the underwater stretch green, and a month that opened -871
     # drew its first week green. Above zero is a profit and below zero is a loss whatever
     # the window later did. On a stepped line the crossing is exact — see `_split_at_zero`.
-    step = _step_frame(realised_frame(anchored))
+    step = _step_frame(realised_frame(anchored), unit)
     cumulative = _break_even()
     for frame, colour in zip(_split_at_zero(step), (UP_COLOR, DOWN_COLOR), strict=True):
         if not frame["line"].notna().any():
@@ -801,11 +826,34 @@ def build_realised_chart(
     # column's raw hex value (measured 2026-09-23 off the rendered Bokeh model). Owning the
     # tooltip fixes that at the root and lets the figures read as money rather than as
     # bare floats with a meaningless 00:00:00 beside them.
-    bars = df.assign(_bar_color=[pnl_color(float(v)) for v in df["realised"]])
+    #
+    # A week's bar stands in the middle of its week, under its own step. The shifted column
+    # keeps the name `day` because HoloViews links the two rows' x-axes by that name.
+    #
+    # One bar per day: a settled part and a pending part that both stand at today are summed.
+    # As two bars they are no distance apart, and HoloViews then draws every bar at width 0.
+    span = _UNIT_SPAN[unit]
+    bars = df.groupby("day", as_index=False)["realised"].sum()
+    # HoloViews multiplies `bar_width` by the smallest spacing (a day when there is one bar),
+    # so dividing by that spacing makes every bar `_BAR_FILL` of its own span.
+    spacing = bars["day"].diff().min() if len(bars) > 1 else pd.Timedelta(days=1)
+    bars = bars.assign(
+        _bar_color=[pnl_color(float(v)) for v in bars["realised"]],
+        opens=bars["day"],
+        day=bars["day"] + span / 2 if unit == "week" else bars["day"],
+    )
     daily = (
         bars.hvplot.bar(
-            x="day", y="realised", height=_BAR_ROW_HEIGHT, color="_bar_color", hover=False
-        ).opts(tools=[_money_hover("realised", "Realised")])
+            x="day",
+            y="realised",
+            height=_BAR_ROW_HEIGHT,
+            color="_bar_color",
+            hover=False,
+            hover_cols=["opens"],
+        ).opts(
+            tools=[_money_hover("realised", "Realised", unit)],
+            bar_width=_BAR_FILL * (span / spacing),
+        )
         * _break_even()
     )
     # `xlabel=""` on both rows: the ticks are dates, so the word "day" said nothing and was
@@ -2321,18 +2369,26 @@ class DashboardView:
         else:
             ccy = window.currency_label or account_ccy
             # The curve ends at the window's to-date figure (operator 2026-09-29): one last
-            # point, at the window's end, carrying the part not yet on a statement — after
-            # the YTD regrouping, so it is never merged into a week bucket.
+            # point, at the window's end, carrying the part not yet on a statement.
             points = with_pending_step(points, wtd, window.end)
+            # One resolution per view. A year of daily bars is 131 hairlines in a few
+            # hundred pixels (seen 2026-09-23), so the YTD view is weekly on both rows: one
+            # point per week of the year so far, the pending part in the current one
+            # (operator 2026-12-16, gap #130). Its total equals the daily total.
+            unit = "week" if key == "ytd" else "day"
+            if unit == "week":
+                points = weekly_series(points, window.start, window.end)
             title = f"Realised P&L — {label} ({window.start.isoformat()} to date" + (
                 f", {ccy})" if ccy else ")"
             )
-            self._pnl_chart.object = build_realised_chart(points, title, start=window.start)
+            self._pnl_chart.object = build_realised_chart(
+                points, title, start=window.start, unit=unit
+            )
             self._pnl_chart_note.object = realised_chart_note(
                 from_zero(points, window.start),
                 ccy,
-                unit="week" if key == "ytd" else "day",
-                pending_last=wtd is not None and wtd.pending is not None,
+                unit=unit,
+                pending=wtd.pending.net if wtd is not None and wtd.pending is not None else None,
             )
             # Every dated window to date (operator 2026-09-29): settled plus pending, both
             # named. A snapshot carrying the window but no to-date value cannot happen
@@ -2359,15 +2415,7 @@ class DashboardView:
         window = getattr(snapshot, key) if key else None
         if window is None:
             return None, ()
-        points = tuple(p for p in snapshot.series if window.start <= p.day <= window.end)
-        if key == "ytd":
-            # One resolution per view. A year of daily bars is 131 hairlines in a few
-            # hundred pixels (seen 2026-09-23); aggregating only the bars would leave the
-            # two rows at different resolutions on one shared x-axis, which reads worse
-            # than either. `weekly_series` regroups without changing the money — its total
-            # equals the daily total, which is the invariant that makes this safe.
-            points = weekly_series(points)
-        return window, points
+        return window, tuple(p for p in snapshot.series if window.start <= p.day <= window.end)
 
     def _on_window_change(self, _event: Any) -> None:
         """Re-render the P&L tab when the window selector changes, without a new poll."""

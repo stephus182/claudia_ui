@@ -2645,67 +2645,96 @@ def test_the_filled_area_contains_no_nan():
             assert not any(v != v for v in ys), "NaN inside the fill polygon tears it open"
 
 
-def test_the_trailing_step_matches_the_series_own_spacing():
-    """A weekly point holds for a week, not for a day.
+def test_the_trailing_step_is_one_unit_of_the_view():
+    """A day on a daily view, a week on the YTD one, whatever lies between the points.
 
-    `_step_frame` appends one trailing point so the final value gets the same width as
-    every other. At daily resolution that is a day; on the YTD view, whose points are
-    weekly, a one-day tail would draw the year's closing figure as a sliver. Taken from
-    the series' own **minimum** spacing — the same idiom hvplot uses to size bars.
+    Until 2026-12-16 the tail was the series' smallest spacing: a week whose points stood on
+    Monday and Wednesday drew its total two days past today (gap #129, seen live).
     """
-    from datetime import date as _date
-
-    weekly = tuple(
-        dd.RealisedPoint(day=_date(2026, 9, d), realised=100.0, cumulative=100.0 * i)
-        for i, d in enumerate((7, 14, 21), start=1)
+    two_apart = tuple(
+        dd.RealisedPoint(day=date(2026, 12, d), realised=100.0, cumulative=0.0) for d in (14, 16)
     )
-    step = pdash._step_frame(pdash.realised_frame(weekly))
-    days = list(step["day"])
-    assert (days[-1] - days[-2]).days == 7, (
-        f"trailing step is {(days[-1] - days[-2]).days}d on a weekly series"
+    frame = pdash.realised_frame(two_apart)
+    assert list(pdash._step_frame(frame)["day"])[-1] == pd.Timestamp(2026, 12, 17)
+    assert list(pdash._step_frame(frame, unit="week")["day"])[-1] == pd.Timestamp(2026, 12, 23)
+
+
+def _bar_glyph(layout):
+    """The bars row's data and its bar width in days, off the rendered Bokeh model."""
+    import holoviews as hv
+    from bokeh.models import VBar
+
+    fig = hv.render(list(layout)[1], backend="bokeh")
+    bars = next(r for r in fig.renderers if isinstance(getattr(r, "glyph", None), VBar))
+    return bars.data_source.data, float(bars.glyph.width) / 86_400_000
+
+
+@pytest.mark.parametrize("days", [(14, 16), (14, 15, 16), (16,)])
+def test_a_daily_bar_is_as_wide_as_its_day_whatever_the_spacing(days):
+    """HoloViews sizes bars by the smallest spacing, so two trading days two apart drew bars
+    1.6 days wide (gap #129). A day's bar is 0.8 of a day, on every daily view."""
+    pts = tuple(dd.RealisedPoint(date(2026, 12, d), 100.0, 0.0) for d in days)
+    data, width = _bar_glyph(pdash.build_realised_chart(pts, "t", start=date(2026, 12, 13)))
+    assert width == pytest.approx(0.8)
+    assert list(data["day"]) == list(data["opens"])  # on its own day: only a week's bar moves
+
+
+def test_two_points_on_one_day_are_one_bar():
+    """A statement that covers today and a fill not on it yet both stand at today. As two bars
+    they are no distance apart, and HoloViews drew EVERY bar at width 0 (measured 2026-12-16)."""
+    pts = tuple(
+        dd.RealisedPoint(date(2026, 8, d), r, 0.0) for d, r in [(3, 50.0), (6, 100.0), (6, -30.0)]
     )
+    data, width = _bar_glyph(pdash.build_realised_chart(pts, "t"))
+    assert list(data["realised"]) == [50.0, 70.0]
+    assert width == pytest.approx(0.8)
 
 
-def test_the_ytd_view_shows_weekly_points_on_both_rows():
-    """One resolution per view: the line and the histogram must agree.
-
-    User, 2026-09-23: "the logic answer is to be consistent, so in yearly view, data
-    points are weekly on both sides, line and histogram."
-    """
+def test_the_ytd_view_draws_every_week_up_to_this_one_on_both_rows():
+    """Operator 2026-12-16 (gap #130): one point and one bar per week of the year so far, the
+    blank weeks and the current one included, every bar at full width under its own step."""
     import holoviews as hv
 
-    # Eight consecutive trading days spanning three ISO weeks, so daily and weekly
-    # resolutions are unmistakably different. Built here rather than taken from the shared
-    # fixture, whose series is too short to draw a YTD chart at all — a skipped test would
-    # have asserted nothing.
-    # July dates: the fixture's YTD window runs 2026-01-01 to _TODAY (2026-08-06), and
-    # `_selected_window` filters to it, so points outside draw nothing at all.
     daily = tuple(
-        dd.RealisedPoint(date(2026, 7, d), 100.0, 100.0 * i)
-        for i, d in enumerate((6, 7, 8, 13, 14, 15, 20, 21), start=1)
+        dd.RealisedPoint(date(2026, 7, d), 100.0, 0.0) for d in (6, 7, 8, 13, 14, 15, 20, 21)
     )
     view = pdash.build_dashboard()
     view.refresh(_snapshot(series=daily), now=_NOW)
     view._window.value = "YTD"
-    obj = view._pnl_chart.object
-    assert obj is not None, "the YTD chart did not render"
+    layout = view._pnl_chart.object
+    assert layout is not None, "the YTD chart did not render"
 
-    for element in obj:
-        fig = hv.render(element, backend="bokeh")
-        for r in fig.renderers:
-            src = getattr(r, "data_source", None)
-            if src is None or "day" not in src.data:
-                continue
-            days = sorted({pd.Timestamp(v).date() for v in src.data["day"]})
-            # The cumulative row opens with the zero anchor on the window's first day
-            # (2026-10-20, `from_zero`) — a fact of the window, not a trading point; the
-            # bars row carries no anchor. Every trading point but the trailing one opens a
-            # week; the tail is a bucket past it.
-            trading = days[1:] if days[0] == date(2026, 1, 1) else days
-            assert all(d.weekday() == 0 for d in trading[:-1]), (
-                f"YTD points are not weekly: {days[:6]}"
-            )
-            assert len(trading) <= 4, f"YTD still drawing daily points: {len(trading)}"
+    # 2026-01-01 is a Thursday and _TODAY is Thursday 2026-08-06: 32 Mondays, 29 Dec to 3 Aug.
+    mondays = [date(2025, 12, 29) + timedelta(weeks=w) for w in range(32)]
+    data, width = _bar_glyph(layout)
+    assert [pd.Timestamp(v).date() for v in data["opens"]] == mondays
+    assert width == pytest.approx(0.8 * 7)
+    centres = [pd.Timestamp(v) for v in data["day"]]
+    assert centres == [pd.Timestamp(m) + pd.Timedelta(days=3.5) for m in mondays]
+    traded = dict(zip(mondays, data["realised"], strict=True))
+    assert {m: v for m, v in traded.items() if v} == {
+        date(2026, 7, 6): 300.0,
+        date(2026, 7, 13): 300.0,
+        date(2026, 7, 20): 200.0,
+    }
+
+    # The steps: the same Mondays, and the current week drawn to its end.
+    curve = next(e for e in next(iter(layout)) if type(e) is hv.Curve)
+    steps = sorted({pd.Timestamp(v).date() for v in curve.dimension_values("day")})
+    assert steps == [*mondays, date(2026, 8, 10)]
+
+
+def test_a_weeks_tooltip_names_the_week_and_a_days_the_day():
+    """A week's bar stands in the middle of its week, so its tooltip reads `opens`, the
+    Monday, and never `day`, which is the bar's place on the axis."""
+    for unit, label in (("week", "Week of"), ("day", "Day")):
+        assert pdash._money_hover("realised", "Realised", unit).tooltips == [
+            (label, "@opens{%F}"),
+            ("Realised", "@realised{+0,0.00}"),
+        ]
+    pts = tuple(dd.RealisedPoint(date(2026, 12, d), 100.0, 0.0) for d in (7, 14))
+    layout = pdash.build_realised_chart(pts, "t", unit="week")
+    assert _hover_fields(layout) == ["Week of", "Realised"]
 
 
 def test_the_single_point_note_names_the_right_unit():
@@ -2717,7 +2746,9 @@ def test_the_single_point_note_names_the_right_unit():
     """
     one = (dd.RealisedPoint(date(2026, 1, 5), 250.0, 250.0),)
     assert "trading day" in pdash.realised_chart_note(one, "USD")
-    assert "trading week" in pdash.realised_chart_note(one, "USD", unit="week")
+    assert "Only one week in this window — **beginning 2026-01-05: +250.00 USD**" in (
+        pdash.realised_chart_note(one, "USD", unit="week")
+    )
 
 
 def test_the_step_frame_survives_hvplot_unreordered():
@@ -3217,24 +3248,30 @@ def test_the_pending_point_is_drawn_from_a_single_settled_day():
     assert "not yet on a statement" in v._pnl_chart_note.object
 
 
-def test_ytd_appends_the_pending_point_after_the_weekly_regrouping():
-    """The pending part is never merged into a week bucket: it is its own last point, at the
-    window's end, after the YTD series has been regrouped."""
-    import holoviews as hv
-
-    v, _snap = _to_date_view()
+def test_ytd_puts_the_pending_part_in_the_current_weeks_bar():
+    """Operator 2026-12-16 (gap #130): the current week is ONE bar, settled plus the part not
+    yet on a statement, and the note under the chart names that part. Until then the pending
+    part was a point of its own, which drew this week twice."""
+    v, snap = _to_date_view()
     v._window.value = "YTD"
-    fig = hv.render(list(v._pnl_chart.object)[1], backend="bokeh")
-    days = None
-    for r in fig.renderers:
-        src = getattr(r, "data_source", None)
-        if src is not None and "day" in src.data and "realised" in src.data:
-            days = list(src.data["day"])
-            realised = list(src.data["realised"])
-    assert days is not None
-    assert str(days[-1])[:10] == "2026-08-06"
-    assert realised[-1] == pytest.approx(999.0)
-    assert realised[-2] != pytest.approx(999.0 + 250.25)  # not merged into Aug 6's week
+    data, _ = _bar_glyph(v._pnl_chart.object)
+    settled_this_week = sum(p.realised for p in snap.series if p.day >= date(2026, 8, 3))
+    assert settled_this_week != 0.0  # or the sum below would not show the two joined
+    assert pd.Timestamp(data["opens"][-1]).date() == date(2026, 8, 3)
+    assert data["realised"][-1] == pytest.approx(settled_this_week + 999.0)
+    note = v._pnl_chart_note.object
+    assert "week of 2026-08-03" in note
+    assert "not yet on a statement" in note and "+999.00" in note
+
+
+def test_ytd_says_so_when_the_pending_part_could_not_be_read():
+    """The current week's bar is drawn even then, so without a word it would read as whole."""
+    v, _ = _to_date_view()
+    v.refresh(_snapshot(pending=None), now=_NOW)
+    v._window.value = "YTD"
+    assert "could not be read" in v._pnl_chart_note.object
+    v._window.value = "Monthly"
+    assert v._pnl_chart_note.object == ""
 
 
 # ── Brackets on the book (gap #36, 2026-10-18) ───────────────────────────────
