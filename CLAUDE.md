@@ -725,7 +725,8 @@ the fix that established this (75,480 → 2,910 tokens/session).
   the year so far** (operator 2026-12-16, gap #130, `weekly_series`): Monday-to-Sunday weeks, a
   week without trading at 0, the current week at full width with the pending part inside it, so
   a week is final once its last statement is in. Weekly and Monthly stay one bar per trading
-  day, and every bar and step is as wide as its own day or week, never as the spacing.
+  day. On every view a bar stands in the middle of its day or week, under its own step, and is
+  as wide as that day or week, never as the spacing.
   The Daily line's book is every Flex execution of a contract plus the fills not on a
   statement yet (`flex_fills` + `build_book`), so a contract is never declined by a
   fill-window edge — the seven-day window alone had declined CL when its first fill closed a
