@@ -202,7 +202,7 @@ class GDriveSync:
         )
         files = results.get("files", [])
         if files:
-            self._resolved_db_folder = files[0]["id"]
+            self._resolved_db_folder = str(files[0]["id"])
         else:
             meta = {
                 "name": "db",
@@ -210,7 +210,7 @@ class GDriveSync:
                 "parents": [parent],
             }
             f = svc.files().create(body=meta, fields="id").execute()
-            self._resolved_db_folder = f["id"]
+            self._resolved_db_folder = str(f["id"])
             log.info("Created 'db/' subfolder in Drive for claudia.db")
         return self._resolved_db_folder
 
