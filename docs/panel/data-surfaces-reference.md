@@ -29,7 +29,7 @@ CLAUDE.md's "API Docs First" rule applies. Every claim below carries its evidenc
 |---|---|
 | **[S]** | **Scraped** from the official Panel docs on **2026-07-24**, and the Tabulator page again on **2026-10-08** (capture `.firecrawl/panel-tabulator/`, git-ignored); Tabulator's own grouping and localisation pages on **2026-11-06** (`.firecrawl/tabulator-6.4/`, git-ignored); URLs in §10 |
 | **[P]** | **Probed** against the *installed* panel in `.venv` — the source of truth for our runtime behavior. Measured on 1.9.3; 57 checks across the five references were repeated on 1.9.6 on 2026-12-15 (`panel-reference.md` §11) |
-| **[C]** | **Code** in this repo, cited `file:line` |
+| **[C]** | **Code** in this repo, cited by file or function |
 | **[?]** | **Unverified** — a proposal, an open question, or something that needs a live check before it is relied on |
 
 Where a scraped doc and the installed package disagree, the installed package wins and the
@@ -44,8 +44,8 @@ disagreement is called out (there is one — §6.5).
 | Candlestick chart | **Shipped.** HoloViews/hvplot (`pn.pane.HoloViews`, superseded 2026-08-03 — §1.1 D1), cache-backed, own Load button, STK only. [`panel_chart.py`](../../claudia/panel_chart.py) **[C]** |
 | Status lights | **Shipped** as `pn.indicators.BooleanStatus` ×3, **retired 2026-09-03** for the action bar's `Button(color=…)` — the button's colour is the light and a click reconnects (`panel_action_bar.py`) **[C]** |
 | Tables | **Shipped 2026-08-04; three since 2026-09-25**, each a `Tabulator`, each `disabled=True` with no click or edit handler (Hard Rule 1, asserted over every table the tabs contain). **Positions** (2026-08-04): `formatters`, `text_align`, `header_filters`, `header_tooltips`, `pagination='local'`, `.style.map` for signed P&L. **Working orders** (2026-08-05): since 2026-11-06 grouped by bracket — one band each, the parent's row bold, a Role column, a side colour on every order, no fixed height, redrawn only when the book changed (§2.2 *Grouped rows*). **Fills** (2026-09-25): side colours. [`panel_dashboard.py`](../../claudia/panel_dashboard.py) **[C]** |
-| Value indicators | **Shipped 2026-08-04.** Six `pn.indicators.Number` KPI tiles with sign-threshold `colors` **[C]** |
-| Second chart | **Shipped 2026-08-04.** Realised-P&L cumulative area + daily bars, a second `pn.pane.HoloViews` **[C]** |
+| Value indicators | **Shipped 2026-08-04** with six, five today: `pn.indicators.Number` KPI tiles with sign-threshold `colors` **[C]** |
+| Second chart | **Shipped 2026-08-04.** Realised-P&L cumulative area over its bars, one per trading day, or one per week of the year on the YTD view (2026-12-16), a second `pn.pane.HoloViews` **[C]** |
 | Notifications | **Shipped 2026-08-04.** `pn.state.notifications` toasts on the fresh↔stale transition only **[C]** |
 | Any chatbot-driven surface | **None.** Both the chart pane and the dashboard are deliberately decoupled from the conversation **[C]** |
 | `pn.extension(...)` | **Called once, 2026-08-04**, at import time in [`panel_app.py`](../../claudia/panel_app.py): `pn.extension("tabulator", notifications=True)` plus `pn.config.reconnect = True`. `design=`/`theme=` deliberately left to the restyle track **[C]** |
@@ -533,7 +533,7 @@ is `None` unless notifications are enabled (already recorded in the buttons rese
 constraints attached.
 
 The shipped architecture already contains the right seam. `agent.py` imports **no Panel symbol**
-and touches the sink at exactly six call sites (`panel-reference.md` §5) **[C]**, and there are
+and reaches the chat only through its sink (`panel-reference.md` §5) **[C]**, and there are
 two working precedents for UI actions that originate in the model's output:
 
 - **Order proposals** — the agent calls a strict-schema `propose_*` tool, and `agent.py` hands
@@ -595,7 +595,7 @@ the agent to function.
    change in the other repo. Two traps found doing it: `get_positions` **pages at 30** and page 0
    alone silently shows a partial book, and the ledger's `BASE` row reports its `currency` as the
    literal `"BASE"` (§8, gotcha 16).
-2. **Account/P&L tiles** — ✅ **shipped**, as six `Number` tiles with sign-threshold `colors`.
+2. **Account/P&L tiles** — ✅ **shipped**, as six `Number` tiles (five today) with sign-threshold `colors`.
    `Number.colors` is scanned in **reverse** and the last match wins, so the earliest threshold a
    value satisfies is the colour applied (`Number._process_param_change`, read 2026-08-04); the
    comparison is `value <= threshold`, so a dead band around zero is needed or a flat P&L renders

@@ -27,7 +27,7 @@ Same convention as [`data-surfaces-reference.md`](data-surfaces-reference.md) §
 |---|---|
 | **[S]** | **Scraped** from the official Panel docs on **2026-08-01**; URLs in §14 |
 | **[P]** | **Probed** against the *installed* panel in `.venv` — the source of truth for our runtime behavior. Measured on 1.9.3; 57 checks across the five references were repeated on 1.9.6 on 2026-12-15 (`panel-reference.md` §11) |
-| **[C]** | **Code** in this repo, cited `file:line` |
+| **[C]** | **Code** in this repo, cited by file or function |
 | **[?]** | **Unverified** — an open question or something needing a live check before it is relied on |
 
 Where the docs describe something in prose and the installed package tells a more precise
@@ -607,8 +607,8 @@ ci[0] = pn.chat.ChatMessage("replaced", …)  # ci[0].object == 'replaced'
 ci.pop(0)                                   # len(ci) == 0
 ```
 
-**Today ClaudIA treats the chat as append-only, repo-wide** — 44 `chat.send(...)` call sites
-across `claudia/` and **zero** uses of `chat[...]`, `.pop`, `.insert`, `.remove`, `.clear`,
+**Today ClaudIA treats the chat as append-only, repo-wide** — `chat.send(...)` everywhere
+in `claudia/`, and **zero** uses of `chat[...]`, `.pop`, `.insert`, `.remove`, `.clear`,
 `.extend`, `.append` or `.objects` on the feed **[C]**. The transcript is in fact an indexable,
 mutable sequence of `ChatMessage` panes, each with an `object` that can be reassigned in place.
 

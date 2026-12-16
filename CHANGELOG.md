@@ -24,6 +24,10 @@ documents under `docs/`.
 
 ### Changed
 
+- **The yearly P&L chart draws one point and one bar per week**, every week of the year so far. A
+  week without trading stands at zero, and the current week is drawn at full width with what is
+  not yet on a statement inside it. Weekly and Monthly keep one bar per trading day. On every view
+  a bar stands in the middle of its day or week.
 - **The `store.db` Drive backup and the dataset check after a pull are the core's (core
   2.2.0).** ClaudIA backed `store.db` up to Drive `account_data/` after its own startup pull
   only, so a pull the model started mid-session left Drive's copy a version behind. Core
@@ -94,6 +98,8 @@ documents under `docs/`.
 
 ### Fixed
 
+- **The Weekly P&L chart no longer runs past today.** Its bars were as wide as the gap between two
+  trading days, not as wide as a day.
 - **The Drive sign-in is described as core 2.2.0 makes it: a command, never by itself.** With
   no usable token, `GDriveSync`'s error said "Authenticate via GDriveCache (ibkr_core_mcp)
   first", a flow 2.2.0 removed, and the Drive button's failure line ("token invalid or API

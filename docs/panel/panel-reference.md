@@ -1,8 +1,8 @@
 # Panel implementation reference
 
 **How ClaudIA uses Panel today.** Living document — updated in place as the code changes.
-Every claim below cites a `file:line` in this repo or the installed package version; nothing
-is stated from memory (CLAUDE.md "API Docs First").
+Every claim below names the function in this repo it describes, or the installed package version;
+nothing is stated from memory (CLAUDE.md "API Docs First").
 
 Companion docs in this folder:
 - `ui-design-reference.md` — the styling/design surface and the official-source link index.
@@ -575,7 +575,7 @@ way to notice it has passed; the command has neither problem. This is Known Gaps
 | File | Covers |
 |---|---|
 | `tests/test_panel_app.py` | Factory/callback wiring, Drive-DB-before-store ordering, init failure paths, doc versioning, opening status, watchdog alert delivery, singleton lifecycle, cleanup + destroy hook, the reconnect coroutines, Flex sync, System-log routing (incl. the source-scan guard), left-column composition, screenshot upload |
-| `tests/test_panel_dashboard.py` | The largest of these, in three groups. **Safety regression guards:** every `Tabulator` stays `disabled=True` with no click/edit handler bound, asserted over all of them rather than over a fixed one (Hard Rule 1). **Honesty guards:** stale data reads as stale, the ledger figure and the Flex-derived windows stay labelled apart, a window's realised total and its round-trip counts come from the same window, every money figure carries an ISO code and never a bare `$`. **Rendering:** KPI tiles, the four tabs, the realised chart's per-bar colouring, the reconciliation line |
+| `tests/test_panel_dashboard.py` | The largest of these, in three groups. **Safety regression guards:** every `Tabulator` stays `disabled=True` with no click/edit handler bound, asserted over all of them rather than over a fixed one (Hard Rule 1). **Honesty guards:** stale data reads as stale, the ledger figure and the Flex-derived windows stay labelled apart, a window's realised total and its round-trip counts come from the same window, every money figure carries an ISO code and never a bare `$`. **Rendering:** KPI tiles, the five tabs, the realised chart's bars (colour, width, place, one per week on the YTD view), the reconciliation line |
 | `tests/test_panel_system_log.py` | Card state and count, toast levels, colour mapping (2026-09-03 module, headless) |
 | `tests/test_panel_action_bar.py` | Button colour mapping, disable-first, error re-enable, busy-guard on repaint (2026-09-03 module, headless) |
 | `tests/test_panel_pinescript.py` | Block-extraction edge cases, per-block closure correctness, `js_on_click` args, inject success/failure classification |
@@ -652,8 +652,8 @@ Seven traps this file hit, all worth knowing before writing such a test **[P]**:
 - ⚠ **Step interpolation expands the data source, so it changes what a tooltip says.**
   A three-point series renders as five points, the first of each pair holding the value the
   day *opened* with — so a hover at that point reports the figure from *before* that day
-  traded. `panel_dashboard`'s cumulative row therefore carries no tooltip at all; its daily
-  bars, one point per day, carry it instead.
+  traded. `panel_dashboard`'s cumulative row therefore carries no tooltip at all; its bars, one
+  per day or per week on the YTD view, carry it instead.
 
 ### Stepped lines: what the libraries actually support
 
@@ -665,7 +665,7 @@ non-trading days — implying money moved on days no statement covers.
 | `Curve` takes an `interpolation` plot option — *"whether to linearly interpolate the curve values or to draw discrete steps"* — one of `linear`, `steps-mid`, `steps-pre`, `steps-post` | https://holoviews.org/reference/elements/bokeh/Curve.html (HoloViews 1.23.2) |
 | hvPlot exposes the same as `.step(x, y, where=...)`, `where` one of `mid` / `pre` / `post`, **default `mid`** | https://hvplot.holoviz.org/reference/pandas/step.html (hvPlot 0.12.2) |
 
-Two things the docs do **not** say, both measured here the same day:
+What the docs do **not** say, measured here the same day unless dated:
 
 - **The two are equivalent at the glyph.** `df.hvplot.step(where="post")` and
   `df.hvplot.line(...).opts(interpolation="steps-post")` both render `[1000, 3000, 0]` as
@@ -685,7 +685,9 @@ Two things the docs do **not** say, both measured here the same day:
   multiplies `bar_width` by the smallest spacing (`BarPlot.get_data`, HoloViews 1.23.1), so one
   pair two days apart makes a year of weekly bars two days wide, and two bars on the same date
   make every bar 0 wide: no error, an empty row (both measured 2026-12-16, gap #130).
-  `build_realised_chart` divides `bar_width` by that spacing and draws one bar per date.
+  `build_realised_chart` divides `bar_width` by that spacing, draws one bar per date, and stands
+  each bar in the middle of its day or week: on the opening midnight, the left edge cut the first
+  bar in half.
 
 Candle-geometry assertions need `pytest.approx`: at daily spacing the measured body is
 `16:47:59.999998`, one microsecond under an exact `Timedelta(hours=24) * 0.7`, because
@@ -778,6 +780,10 @@ and 3.11" and advises moving to 1.11.2 where possible; 1.10.0 dropped Python 3.1
 57 checks of the measured claims in the five references gave the same results on 1.9.6 as on
 1.9.3, apart from the rows above; the line numbers into Panel's source that moved are corrected
 in place. Every other claim keeps its 1.9.3 measurement.
+
+**Seen live on 1.9.6, 2026-12-16**, by the operator, every surface in the light theme: good. The
+dark theme works with defects, to be reviewed (`ui-customisation-reference.md` §1.1). A reply that
+fails, which Panel now draws in its own red box, was not seen.
 
 **For the move off Python 3.11** (CI's 3.12 lane already runs 1.11.2, and the suite passes on
 it): 1.11.0 drops pandas from Panel's own requirements, and `pyproject.toml` already declares it

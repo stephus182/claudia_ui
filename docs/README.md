@@ -72,9 +72,9 @@ before describing or comparing bars.
 ## Panel framework reference (`docs/panel/`)
 
 Living reference for the Panel UI (the framework since the 2026-07-24 Chainlit→Panel
-cutover) — each claim backed by a `file:line`, the installed package, or a scraped URL. Start
+cutover) — each claim backed by the code it names, the installed package, or a scraped URL. Start
 at [`panel/README.md`](panel/README.md): it opens with a question → document table, then
-indexes the five living references, the two dated research notes, the git-ignored screenshot
+indexes the five living references, the three dated research notes, the git-ignored screenshot
 folder, and the verified findings the migration rests on.
 
 | File | Description |
@@ -87,7 +87,7 @@ folder, and the verified findings the migration rests on.
 
 Plus three dated research docs (candlestick chart pane; PineScript/actionable buttons — both
 partly superseded by what shipped, each says by what; and the 2026-09-25 chart axis / ticks /
-volume research for gaps #76 and #75, not yet built) and `panel/screenshots/`, which is
+volume research for gaps #76 and #75, both shipped) and `panel/screenshots/`, which is
 **git-ignored** because most captures show account data; its own local `README.md` catalogs
 every file with an honest account-data column. The post-migration restyle (Track D) draws
 from here.
