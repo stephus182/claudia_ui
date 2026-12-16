@@ -2676,7 +2676,10 @@ def test_a_daily_bar_is_as_wide_as_its_day_whatever_the_spacing(days):
     pts = tuple(dd.RealisedPoint(date(2026, 12, d), 100.0, 0.0) for d in days)
     data, width = _bar_glyph(pdash.build_realised_chart(pts, "t", start=date(2026, 12, 13)))
     assert width == pytest.approx(0.8)
-    assert list(data["day"]) == list(data["opens"])  # on its own day: only a week's bar moves
+    # In the middle of its day, under its own step: on the day's midnight, the window's first
+    # bar was cut in half by the left edge (seen 2026-12-16).
+    noons = [pd.Timestamp(2026, 12, d, 12) for d in days]
+    assert [pd.Timestamp(v) for v in data["day"]] == noons
 
 
 def test_two_points_on_one_day_are_one_bar():

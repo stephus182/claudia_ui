@@ -824,7 +824,8 @@ def build_realised_chart(
     # tooltip fixes that at the root and lets the figures read as money rather than as
     # bare floats with a meaningless 00:00:00 beside them.
     #
-    # A week's bar stands in the middle of its week, under its own step. The shifted column
+    # A bar stands in the middle of its day or week, under its own step; on the opening
+    # midnight, the window's first bar was cut in half by the left edge. The shifted column
     # keeps the name `day` because HoloViews links the two rows' x-axes by that name.
     #
     # One bar per day: a settled part and a pending part that both stand at today are summed.
@@ -837,7 +838,7 @@ def build_realised_chart(
     bars = bars.assign(
         _bar_color=[pnl_color(float(v)) for v in bars["realised"]],
         opens=bars["day"],
-        day=bars["day"] + span / 2 if unit == "week" else bars["day"],
+        day=bars["day"] + span / 2,
     )
     daily = (
         bars.hvplot.bar(
